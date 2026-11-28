@@ -57,6 +57,9 @@
   .icon-btn { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.875rem; min-width:2rem; min-height:2rem; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
   .icon-btn.edit { transform:scaleX(-1); } .flip-x { display:inline-block; transform:scaleX(-1); }
   .icon-btn:hover { color:var(--text); } .icon-btn.del:hover { color:var(--danger-text); }
+  .icon-btn.pin { opacity:.35; filter:grayscale(1); }
+  .icon-btn.pin.on { opacity:1; filter:none; }
+  .icon-btn.pin:hover { opacity:1; filter:none; }
   .drag { cursor:grab; color:var(--muted); font-size:.875rem; flex-shrink:0; }
   .task.drag-over { border-top:3px solid var(--accent); }
   .sub.drag-over { border-top:3px solid var(--drag-sub); }
@@ -151,7 +154,7 @@ function load(){
   }catch(e){}
   return {tasks:[], dark:false};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.subtasks.forEach(s=>{s.done=!!s.done}); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.subtasks.forEach(s=>{s.done=!!s.done}); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
@@ -206,9 +209,12 @@ function render(){
     (filter==='all'?true:filter==='active'?!t.done:t.done) &&
     (!query || t.title.toLowerCase().includes(query) || t.notes.toLowerCase().includes(query) || t.subtasks.some(s=>s.title.toLowerCase().includes(query)))
   );
-  if(sortMode==='due') visible=[...visible].sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
-  if(sortMode==='prio'){ const w={high:0,med:1,low:2}; visible=[...visible].sort((a,b)=>w[a.priority]-w[b.priority]); }
-  if(sortMode==='new') visible=[...visible].sort((a,b)=>b.createdAt-a.createdAt);
+  const pinRank=t=>t.pinned?(t.done?1:0):2;
+  const w={high:0,med:1,low:2};
+  const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
+    : sortMode==='prio' ? w[a.priority]-w[b.priority]
+    : sortMode==='new' ? b.createdAt-a.createdAt : 0;
+  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || sortKey(a,b));
   list.innerHTML=visible.length?'':`<div class="empty">${state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   visible.forEach(t=>{
     const doneSubs=t.subtasks.filter(s=>s.done).length;
@@ -221,6 +227,7 @@ function render(){
       <span class="title">${esc(t.title)}</span>
       ${t.due?`<span class="badge ${dueClass(t)}">${dueLabel(t)}</span>`:''}
       ${t.subtasks.length?`<span class="meta">${doneSubs}/${t.subtasks.length}</span>`:''}
+      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}">📌</button>
       <button class="icon-btn edit" title="Edit">✎</button>
       <button class="icon-btn del" title="Delete">×</button>`;
     const titleSpan=el.querySelector('.title');
@@ -230,6 +237,7 @@ function render(){
     el.querySelector('input').addEventListener('click',e=>e.stopPropagation());
     el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; save(); render(); });
     el.querySelector('.del').addEventListener('click',e=>{ e.stopPropagation(); deleteTask(t.id); });
+    el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); t.pinned=!t.pinned; save(); render(); });
     el.addEventListener('click',()=>{ selectedId=t.id; document.body.classList.add('show-detail'); render(); });
     // drag reorder (manual sort only)
     el.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',t.id); });

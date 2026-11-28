@@ -129,5 +129,13 @@ ok(/\.panel::-webkit-scrollbar\s*{[^}]*width:\s*14px/.test(cssText), 'scrollbar 
 ok(/\.panel::-webkit-scrollbar-thumb\s*{[^}]*border:\s*1px/.test(cssText), 'thumb is wide at rest (no hover widening)');
 ok(!/\.panel:hover::-webkit-scrollbar-thumb/.test(cssText), 'no hover geometry change (Blink does not repaint it reliably)');
 
+
+// 16. Pin to top (REQ-10 / DES-10)
+ok(html.includes('t.pinned=!!t.pinned'), 'normalize defaults pinned to false');
+ok(html.includes('pinRank'), 'render sorts pinned tasks first');
+ok(html.includes('icon-btn pin'), 'each task row has a pin button');
+ok(/\.icon-btn\.pin\.on\s*{[^}]*opacity:\s*1/.test(cssText), 'pinned state is visually distinct');
+ok(html.includes("t.pinned=!t.pinned"), 'pin button toggles and saves');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
