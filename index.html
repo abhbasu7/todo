@@ -34,6 +34,15 @@
   .panel::-webkit-scrollbar-thumb:hover { background:var(--scroll-thumb-hover); }
   .panel::-webkit-scrollbar-thumb:active { background:var(--scroll-thumb-hover); }
   .left { width:44%; max-width:500px; border-right:1px solid var(--border); background:var(--panel); }
+  .left { display:flex; flex-direction:column; overflow:hidden; }
+  #taskList { flex:1; min-height:0; overflow-y:auto; margin:0 -1rem -1rem; padding:0 1rem 1rem; scrollbar-color:var(--scroll-thumb) transparent; scrollbar-gutter:stable; }
+  #taskList::-webkit-scrollbar { width:14px; }
+  #taskList::-webkit-scrollbar-track { background:transparent; }
+  #taskList::-webkit-scrollbar-thumb { background:var(--scroll-thumb); border-radius:999px; border:1px solid transparent; background-clip:padding-box; }
+  #taskList::-webkit-scrollbar-thumb:hover { background:var(--scroll-thumb-hover); }
+  .controls-toggle { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.75rem; line-height:1; padding:.25rem; margin-top:.25rem; flex:none; }
+  .controls-toggle:hover { color:var(--text); }
+  .left.collapsed .search, .left.collapsed .row2 { display:none; }
   .right { flex:1; background:var(--panel2); }
   #detailContent { max-width:46rem; margin-inline:auto; }
   .add-row { display:flex; gap:.5rem; margin-bottom:.5rem; }
@@ -132,6 +141,7 @@
         <option value="new">Sort: Newest</option>
       </select>
     </div>
+    <button id="controlsToggle" class="controls-toggle" title="Show or hide search and filters">⌃</button>
     <div id="taskList"></div>
     <div class="hint">Double-tap / double-click a title, or tap <span class="flip-x">✎</span>, to edit it. Drag ☰ to reorder.</div>
   </section>
@@ -394,6 +404,10 @@ function applyListW(px){
   leftEl.style.maxWidth='none';
 }
 applyListW(state.listW);
+const leftPanel=document.querySelector('.left'), controlsToggle=document.getElementById('controlsToggle');
+function applyControls(){ leftPanel.classList.toggle('collapsed', !!state.controlsCollapsed); controlsToggle.textContent=state.controlsCollapsed?'⌄':'⌃'; }
+controlsToggle.addEventListener('click',()=>{ state.controlsCollapsed=!state.controlsCollapsed; save(); applyControls(); });
+applyControls();
 splitEl.addEventListener('pointerdown',e=>{
   e.preventDefault(); splitEl.setPointerCapture(e.pointerId);
   document.body.classList.add('resizing');

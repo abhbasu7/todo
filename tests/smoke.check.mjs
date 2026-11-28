@@ -137,5 +137,13 @@ ok(html.includes('icon-btn pin'), 'each task row has a pin button');
 ok(/\.icon-btn\.pin\.on\s*{[^}]*opacity:\s*1/.test(cssText), 'pinned state is visually distinct');
 ok(html.includes("t.pinned=!t.pinned"), 'pin button toggles and saves');
 
+
+// 17. Frozen, collapsible list controls (REQ-11 / DES-11)
+ok(/\.left\s*{[^}]*flex-direction:\s*column[^}]*overflow:\s*hidden/.test(cssText), 'list panel does not scroll; its inner list does');
+ok(/#taskList\s*{[^}]*overflow-y:\s*auto/.test(cssText), 'task list is the scroll area');
+ok(html.includes('id="controlsToggle"'), 'controls collapse toggle exists');
+ok(/\.left\.collapsed \.search/.test(cssText), 'collapsed state hides search and filters');
+ok(html.includes('state.controlsCollapsed'), 'collapsed state is remembered');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
