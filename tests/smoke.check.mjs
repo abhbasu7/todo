@@ -145,5 +145,13 @@ ok(/\.left\.collapsed \.add-row/.test(cssText), 'collapsed state hides the add r
 ok(/\.left\.collapsed \.search/.test(cssText), 'collapsed state hides search and filters');
 ok(html.includes('state.controlsCollapsed'), 'collapsed state is remembered');
 
+
+// 18. Completion settle: done sinks, open rises, animated (REQ-12 / DES-12)
+ok(html.includes('t.done?3:2'), 'completed unpinned tasks sort below open ones');
+ok(html.includes('[...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0))'), 'completed subtasks sort below open ones');
+ok(html.includes('function flipSettle'), 'FLIP settle animation exists');
+ok(html.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion users get no animation');
+ok(html.includes('el.dataset.id=t.id') && html.includes('el.dataset.id=s.id'), 'rows carry ids for position tracking');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
