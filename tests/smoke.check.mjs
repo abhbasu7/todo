@@ -138,10 +138,10 @@ ok(/\.icon-btn\.pin\.on\s*{[^}]*opacity:\s*1/.test(cssText), 'pinned state is vi
 ok(html.includes("t.pinned=!t.pinned"), 'pin button toggles and saves');
 
 
-// 17. Frozen, collapsible list controls (REQ-11 / DES-11)
-ok(/\.left\s*{[^}]*flex-direction:\s*column[^}]*overflow:\s*hidden/.test(cssText), 'list panel does not scroll; its inner list does');
-ok(/#taskList\s*{[^}]*overflow-y:\s*auto/.test(cssText), 'task list is the scroll area');
+// 17. Collapsible list controls (REQ-11 / DES-11, amended: freeze reverted)
+ok(!/#taskList\s*{[^}]*overflow-y/.test(cssText), 'freeze reverted: the panel scrolls as one block again');
 ok(html.includes('id="controlsToggle"'), 'controls collapse toggle exists');
+ok(/\.left\.collapsed \.add-row/.test(cssText), 'collapsed state hides the add row too');
 ok(/\.left\.collapsed \.search/.test(cssText), 'collapsed state hides search and filters');
 ok(html.includes('state.controlsCollapsed'), 'collapsed state is remembered');
 

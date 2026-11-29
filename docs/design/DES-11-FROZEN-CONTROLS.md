@@ -25,3 +25,13 @@ Implements REQ-11.
 
 - sw.js cache bumps todo-v2-18 -> todo-v2-19.
 - Tests: smoke section 17.
+
+## Amendment (2026-11-29)
+
+The freeze CSS (flex column .left, #taskList scroll area and its
+scrollbar rules) is removed; .panel scrolling is back. Collapse
+rule becomes:
+.left.collapsed .add-row, .left.collapsed .search,
+.left.collapsed .row2 { display:none; }
+Toggle, persistence (state.controlsCollapsed) unchanged.
+Cache: todo-v2-19 -> todo-v2-20.
