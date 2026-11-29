@@ -153,5 +153,11 @@ ok(html.includes('function flipSettle'), 'FLIP settle animation exists');
 ok(html.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion users get no animation');
 ok(html.includes('el.dataset.id=t.id') && html.includes('el.dataset.id=s.id'), 'rows carry ids for position tracking');
 
+
+// 19. Header tidy: no Clear completed, one-line buttons (REQ-13 / DES-13)
+ok(!html.includes('clearDoneBtn'), 'Clear completed button is gone (returns later as Archive)');
+ok(/header\s*{[^}]*flex-wrap:\s*nowrap/.test(cssText), 'header never wraps to two lines');
+ok(/header \.actions\s*{[^}]*flex-wrap:\s*nowrap/.test(cssText), 'header buttons stay on one line');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
