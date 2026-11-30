@@ -23,3 +23,12 @@ Implements REQ-13.
 
 - sw.js cache bumps todo-v2-21 -> todo-v2-22.
 - Tests: smoke section 19.
+
+## Fix (2026-11-29, same day)
+
+The compact mobile rule used the padding shorthand, which silently
+reset padding-top and wiped out the safe-area inset — on phones the
+header sat under the Dynamic Island / notch. The rule now sets
+padding-top: calc(.75rem + env(safe-area-inset-top)) explicitly.
+(viewport-fit=cover was already in the meta viewport, so env()
+resolves.) Cache: todo-v2-22 -> todo-v2-23. Tests: section 20.

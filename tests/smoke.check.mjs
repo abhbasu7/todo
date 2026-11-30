@@ -159,5 +159,9 @@ ok(!html.includes('clearDoneBtn'), 'Clear completed button is gone (returns late
 ok(/header\s*{[^}]*flex-wrap:\s*nowrap/.test(cssText), 'header never wraps to two lines');
 ok(/header \.actions\s*{[^}]*flex-wrap:\s*nowrap/.test(cssText), 'header buttons stay on one line');
 
+
+// 20. Mobile header keeps its safe-area top padding (REQ-13 fix)
+ok(/header\s*{[^}]*padding-top:\s*calc\(\.75rem \+ env\(safe-area-inset-top\)\)/.test(cssText), 'compact mobile header still clears the notch / Dynamic Island');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
