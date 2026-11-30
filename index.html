@@ -18,9 +18,11 @@
   body.dark { --bg:#03061a; --panel:#121f45; --panel2:#0a1430; --text:#ecf0fb; --muted:#b0bedd; --border:#354b8f; --head:#121f45; --head-text:#ecf0fb; --head-btn:#243a70; --head-btn-text:#ecf0fb; --head-btn-border:#3d5ca3; --head-border:#354b8f; --hover:#1e3268; --focus:#60a5fa; --accent:#4f8ff7; --accent-text:#ffffff; --danger-hover:#450a0a; --danger-text:#f87171; --chip-today-bg:#572303; --chip-today-text:#fcd34d; --chip-over-bg:#450a0a; --chip-over-text:#fca5a5; --drag-sub:#2dd4bf; --scroll-thumb:#26386e; --scroll-thumb-hover:#3d5ca3; }
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); height:100dvh; display:flex; flex-direction:column; }
-  header { padding:1rem; padding-top:calc(1rem + env(safe-area-inset-top)); background:var(--head); color:var(--head-text); border-bottom:1px solid var(--head-border); display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap; }
+  header { padding:1rem; padding-top:calc(1rem + env(safe-area-inset-top)); background:var(--head); color:var(--head-text); border-bottom:1px solid var(--head-border); display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:nowrap; }
+  header h1 { white-space:nowrap; }
+  header .actions { flex:none; }
   header h1 { font-size:1.125rem; }
-  header .actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+  header .actions { display:flex; gap:.5rem; flex-wrap:nowrap; }
   header button { background:var(--head-btn); color:var(--head-btn-text); border:1px solid var(--head-btn-border); height:2.25rem; padding:0 .75rem; border-radius:.5rem; cursor:pointer; font-size:.875rem; }
   .layout { display:flex; flex:1; min-height:0; }
   .splitter { flex:0 0 5px; margin-left:-5px; cursor:col-resize; touch-action:none; z-index:5; }
@@ -34,6 +36,9 @@
   .panel::-webkit-scrollbar-thumb:hover { background:var(--scroll-thumb-hover); }
   .panel::-webkit-scrollbar-thumb:active { background:var(--scroll-thumb-hover); }
   .left { width:44%; max-width:500px; border-right:1px solid var(--border); background:var(--panel); }
+  .controls-toggle { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.75rem; line-height:1; padding:.25rem; margin-top:.25rem; }
+  .controls-toggle:hover { color:var(--text); }
+  .left.collapsed .add-row, .left.collapsed .search, .left.collapsed .row2 { display:none; }
   .right { flex:1; background:var(--panel2); }
   #detailContent { max-width:46rem; margin-inline:auto; }
   .add-row { display:flex; gap:.5rem; margin-bottom:.5rem; }
@@ -57,8 +62,12 @@
   .icon-btn { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.875rem; min-width:2rem; min-height:2rem; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
   .icon-btn.edit { transform:scaleX(-1); } .flip-x { display:inline-block; transform:scaleX(-1); }
   .icon-btn:hover { color:var(--text); } .icon-btn.del:hover { color:var(--danger-text); }
+  .icon-btn.pin { opacity:.35; filter:grayscale(1); }
+  .icon-btn.pin.on { opacity:1; filter:none; }
+  .icon-btn.pin:hover { opacity:1; filter:none; }
   .drag { cursor:grab; color:var(--muted); font-size:.875rem; flex-shrink:0; }
   .task.drag-over { border-top:3px solid var(--accent); }
+  .task.leaving, .sub.leaving { overflow:hidden; pointer-events:none; }
   .sub.drag-over { border-top:3px solid var(--drag-sub); }
   input[type="checkbox"] { appearance:none; -webkit-appearance:none; width:20px; height:20px; margin:0; border:1.5px solid var(--muted); border-radius:50%; background:transparent; cursor:pointer; flex-shrink:0; display:inline-grid; place-content:center; }
   input[type="checkbox"]:checked { background:var(--accent); border-color:var(--accent); }
@@ -91,6 +100,7 @@
     input:not([type="checkbox"]):hover, select:hover, textarea:hover { border-color:var(--focus); }
   }
   @media (max-width:43.75em) {
+    header { padding:.75rem; padding-top:calc(.75rem + env(safe-area-inset-top)); gap:.5rem; } header h1 { font-size:1.25rem; } header button { padding:.375rem .625rem; font-size:.8125rem; }
     .layout { flex-direction:column; } .left,.right { width:100%; max-width:none; border-right:0; } .splitter { display:none; } .left { width:100% !important; max-width:none !important; }
     .right { display:none; } body.show-detail .left { display:none; }
     body.show-detail .right { display:block; flex:1; } .back { display:block; }
@@ -106,7 +116,6 @@
     <button id="exportBtn">Export</button>
     <button id="importBtn">Import</button>
     <input type="file" id="importFile" accept="application/json" hidden>
-    <button id="clearDoneBtn">Clear completed</button>
   </div>
 </header>
 <div class="layout">
@@ -129,6 +138,7 @@
         <option value="new">Sort: Newest</option>
       </select>
     </div>
+    <button id="controlsToggle" class="controls-toggle" title="Show or hide the add, search and filter controls">⌃</button>
     <div id="taskList"></div>
     <div class="hint">Double-tap / double-click a title, or tap <span class="flip-x">✎</span>, to edit it. Drag ☰ to reorder.</div>
   </section>
@@ -151,7 +161,7 @@ function load(){
   }catch(e){}
   return {tasks:[], dark:false};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.subtasks.forEach(s=>{s.done=!!s.done}); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.subtasks.forEach(s=>{s.done=!!s.done}); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
@@ -196,24 +206,59 @@ function deleteTask(id){
   document.body.classList.remove('show-detail'); save(); render();
 }
 
+let animateFlip=false;
+function captureRects(container){
+  const map=new Map(), order=[];
+  if(container) container.querySelectorAll('[data-id]').forEach(el=>{ map.set(el.dataset.id,{el, rect:el.getBoundingClientRect()}); order.push(el.dataset.id); });
+  return {map, order};
+}
+function flipSettle(container, prev){
+  if(!prev || !prev.map.size) return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const present=new Set();
+  container.querySelectorAll('[data-id]').forEach(el=>{
+    const p=prev.map.get(el.dataset.id); if(!p) return;
+    present.add(el.dataset.id);
+    const dy=p.rect.top-el.getBoundingClientRect().top;
+    if(Math.abs(dy)<2) return;
+    el.style.transition='none'; el.style.transform=`translateY(${dy}px)`;
+    requestAnimationFrame(()=>{ el.style.transition='transform .38s cubic-bezier(.22,.8,.3,1)'; el.style.transform=''; });
+  });
+  prev.order.forEach((id,idx)=>{
+    if(present.has(id)) return;
+    const p=prev.map.get(id); if(!p) return;
+    const ghost=p.el.cloneNode(true);
+    ghost.classList.add('leaving'); ghost.removeAttribute('draggable');
+    ghost.style.height=p.rect.height+'px';
+    const ref=container.children[Math.min(idx, Math.max(container.children.length-1,0))];
+    if(ref && idx<container.children.length) container.insertBefore(ghost, ref); else container.appendChild(ghost);
+    requestAnimationFrame(()=>{ ghost.style.transition='height .38s ease, opacity .38s ease, padding .38s ease'; ghost.style.height='0px'; ghost.style.opacity='0'; ghost.style.paddingTop='0'; ghost.style.paddingBottom='0'; });
+    setTimeout(()=>ghost.remove(), 430);
+  });
+}
 function render(){
   document.body.classList.toggle('dark', !!state.dark);
   document.getElementById('darkBtn').textContent = state.dark ? '☀️ Light' : '🌙 Dark';
   document.querySelector('meta[name="theme-color"]').content = state.dark ? '#121f45' : '#fffdf5';
   // Left
   const list=document.getElementById('taskList');
+  const prevTaskRects=animateFlip?captureRects(list):null;
   let visible=state.tasks.filter(t=>
     (filter==='all'?true:filter==='active'?!t.done:t.done) &&
     (!query || t.title.toLowerCase().includes(query) || t.notes.toLowerCase().includes(query) || t.subtasks.some(s=>s.title.toLowerCase().includes(query)))
   );
-  if(sortMode==='due') visible=[...visible].sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
-  if(sortMode==='prio'){ const w={high:0,med:1,low:2}; visible=[...visible].sort((a,b)=>w[a.priority]-w[b.priority]); }
-  if(sortMode==='new') visible=[...visible].sort((a,b)=>b.createdAt-a.createdAt);
+  const pinRank=t=>t.pinned?(t.done?1:0):(t.done?3:2);
+  const w={high:0,med:1,low:2};
+  const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
+    : sortMode==='prio' ? w[a.priority]-w[b.priority]
+    : sortMode==='new' ? b.createdAt-a.createdAt : 0;
+  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || sortKey(a,b));
   list.innerHTML=visible.length?'':`<div class="empty">${state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   visible.forEach(t=>{
     const doneSubs=t.subtasks.filter(s=>s.done).length;
     const el=document.createElement('div');
     el.className='task'+(t.done?' done':'')+(t.id===selectedId?' selected':'');
+    el.dataset.id=t.id;
     el.draggable = sortMode==='manual';
     el.innerHTML=`<span class="drag" title="Drag to reorder">☰</span>
       <input type="checkbox" ${t.done?'checked':''}>
@@ -221,6 +266,7 @@ function render(){
       <span class="title">${esc(t.title)}</span>
       ${t.due?`<span class="badge ${dueClass(t)}">${dueLabel(t)}</span>`:''}
       ${t.subtasks.length?`<span class="meta">${doneSubs}/${t.subtasks.length}</span>`:''}
+      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}">📌</button>
       <button class="icon-btn edit" title="Edit">✎</button>
       <button class="icon-btn del" title="Delete">×</button>`;
     const titleSpan=el.querySelector('.title');
@@ -228,8 +274,9 @@ function render(){
     el.querySelector('.edit').addEventListener('click',e=>{ e.stopPropagation(); doEdit(); });
     titleSpan.addEventListener('dblclick',e=>{ e.stopPropagation(); doEdit(); });
     el.querySelector('input').addEventListener('click',e=>e.stopPropagation());
-    el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; save(); render(); });
+    el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; save(); animateFlip=true; render(); });
     el.querySelector('.del').addEventListener('click',e=>{ e.stopPropagation(); deleteTask(t.id); });
+    el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); t.pinned=!t.pinned; save(); render(); });
     el.addEventListener('click',()=>{ selectedId=t.id; document.body.classList.add('show-detail'); render(); });
     // drag reorder (manual sort only)
     el.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',t.id); });
@@ -244,9 +291,11 @@ function render(){
     });
     list.appendChild(el);
   });
+  flipSettle(list, prevTaskRects);
 
   // Right
   const detail=document.getElementById('detailContent');
+  const prevSubRects=animateFlip?captureRects(detail.querySelector('#subList')):null;
   const t=selected();
   if(!t){ detail.innerHTML=`<div class="empty">Select a task on the left<br>to see its subtasks here.</div>`; return; }
   const doneSubs=t.subtasks.filter(s=>s.done).length;
@@ -282,16 +331,17 @@ function render(){
     subList.querySelectorAll('.drag-over').forEach(el=>el.classList.remove('drag-over'));
   };
   if(!t.subtasks.length) subList.innerHTML=`<div class="empty">Break it down — add the first step above.</div>`;
-  t.subtasks.forEach(s=>{
+  [...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0)).forEach(s=>{
     const el=document.createElement('div');
     el.className='sub'+(s.done?' done':'');
+    el.dataset.id=s.id;
     el.draggable=true;
     el.innerHTML=`<span class="drag" title="Drag to reorder subtask">☰</span><input type="checkbox" ${s.done?'checked':''}><span class="title">${esc(s.title)}</span><button class="icon-btn edit" title="Edit">✎</button><button class="icon-btn del">×</button>`;
     const span=el.querySelector('.title');
     const doEdit=()=>startEdit(span, s.title, v=>{ s.title=v; save(); });
     el.querySelector('.edit').addEventListener('click',doEdit);
     span.addEventListener('dblclick',doEdit);
-    el.querySelector('input').addEventListener('change',e=>{ s.done=e.target.checked; save(); render(); });
+    el.querySelector('input').addEventListener('change',e=>{ s.done=e.target.checked; save(); animateFlip=true; render(); });
     el.querySelector('.del').addEventListener('click',()=>{ t.subtasks=t.subtasks.filter(x=>x.id!==s.id); save(); render(); });
     // Keep subtask drags separate from task drags and text editing.
     el.addEventListener('dragstart',e=>{
@@ -320,6 +370,7 @@ function render(){
     });
     subList.appendChild(el);
   });
+  flipSettle(subList, prevSubRects); animateFlip=false;
   const input=detail.querySelector('#subInput');
   const addSub=()=>{ const v=input.value.trim(); if(!v) return; t.subtasks.push({id:uid(),title:v,done:false}); save(); render(); const n=document.querySelector('#subInput'); if(n) n.focus(); };
   detail.querySelector('#addSubBtn').addEventListener('click',addSub);
@@ -344,13 +395,39 @@ document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('clic
   document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('active',x===b)); render();
 }));
 document.getElementById('backBtn').addEventListener('click',()=>document.body.classList.remove('show-detail'));
+
+// Mobile: swipe right on the detail view to go back to the list (REQ-14)
+const detailPanel=document.getElementById('detailPanel');
+let swipeX=null, swipeY=null, swiping=false;
+detailPanel.addEventListener('touchstart',e=>{
+  if(!document.body.classList.contains('show-detail') || e.target.closest('input, textarea, select')){ swipeX=null; return; }
+  const t=e.touches[0]; swipeX=t.clientX; swipeY=t.clientY; swiping=false;
+},{passive:true});
+detailPanel.addEventListener('touchmove',e=>{
+  if(swipeX===null) return;
+  const t=e.touches[0], dx=t.clientX-swipeX, dy=t.clientY-swipeY;
+  if(!swiping){
+    if(dx>12 && Math.abs(dx)>Math.abs(dy)*1.5) swiping=true;
+    else if(Math.abs(dy)>12){ swipeX=null; return; }
+  }
+  if(swiping){ e.preventDefault(); detailPanel.style.transition='none'; detailPanel.style.transform=`translateX(${Math.max(dx,0)}px)`; }
+},{passive:false});
+const endSwipe=e=>{
+  if(swipeX===null) return;
+  const dx=e.changedTouches[0].clientX-swipeX;
+  detailPanel.style.transition='transform .25s ease';
+  if(swiping && dx>70){
+    detailPanel.style.transform='translateX(100%)';
+    setTimeout(()=>{ document.body.classList.remove('show-detail'); detailPanel.style.transition=''; detailPanel.style.transform=''; },240);
+  } else {
+    detailPanel.style.transform='';
+    setTimeout(()=>{ detailPanel.style.transition=''; },260);
+  }
+  swipeX=null; swiping=false;
+};
+detailPanel.addEventListener('touchend',endSwipe);
+detailPanel.addEventListener('touchcancel',endSwipe);
 document.getElementById('darkBtn').addEventListener('click',()=>{ state.dark=!state.dark; save(); render(); });
-document.getElementById('clearDoneBtn').addEventListener('click',()=>{
-  if(!state.tasks.some(t=>t.done)) return;
-  if(!confirm('Remove all completed tasks?')) return;
-  state.tasks=state.tasks.filter(t=>!t.done);
-  if(!selected()) selectedId=state.tasks[0]?.id||null; save(); render();
-});
 document.getElementById('exportBtn').addEventListener('click',()=>{
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
@@ -386,6 +463,10 @@ function applyListW(px){
   leftEl.style.maxWidth='none';
 }
 applyListW(state.listW);
+const leftPanel=document.querySelector('.left'), controlsToggle=document.getElementById('controlsToggle');
+function applyControls(){ leftPanel.classList.toggle('collapsed', !!state.controlsCollapsed); controlsToggle.textContent=state.controlsCollapsed?'⌄':'⌃'; }
+controlsToggle.addEventListener('click',()=>{ state.controlsCollapsed=!state.controlsCollapsed; save(); applyControls(); });
+applyControls();
 splitEl.addEventListener('pointerdown',e=>{
   e.preventDefault(); splitEl.setPointerCapture(e.pointerId);
   document.body.classList.add('resizing');

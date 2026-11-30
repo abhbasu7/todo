@@ -129,5 +129,45 @@ ok(/\.panel::-webkit-scrollbar\s*{[^}]*width:\s*14px/.test(cssText), 'scrollbar 
 ok(/\.panel::-webkit-scrollbar-thumb\s*{[^}]*border:\s*1px/.test(cssText), 'thumb is wide at rest (no hover widening)');
 ok(!/\.panel:hover::-webkit-scrollbar-thumb/.test(cssText), 'no hover geometry change (Blink does not repaint it reliably)');
 
+
+// 16. Pin to top (REQ-10 / DES-10)
+ok(html.includes('t.pinned=!!t.pinned'), 'normalize defaults pinned to false');
+ok(html.includes('pinRank'), 'render sorts pinned tasks first');
+ok(html.includes('icon-btn pin'), 'each task row has a pin button');
+ok(/\.icon-btn\.pin\.on\s*{[^}]*opacity:\s*1/.test(cssText), 'pinned state is visually distinct');
+ok(html.includes("t.pinned=!t.pinned"), 'pin button toggles and saves');
+
+
+// 17. Collapsible list controls (REQ-11 / DES-11, amended: freeze reverted)
+ok(!/#taskList\s*{[^}]*overflow-y/.test(cssText), 'freeze reverted: the panel scrolls as one block again');
+ok(html.includes('id="controlsToggle"'), 'controls collapse toggle exists');
+ok(/\.left\.collapsed \.add-row/.test(cssText), 'collapsed state hides the add row too');
+ok(/\.left\.collapsed \.search/.test(cssText), 'collapsed state hides search and filters');
+ok(html.includes('state.controlsCollapsed'), 'collapsed state is remembered');
+
+
+// 18. Completion settle: done sinks, open rises, animated (REQ-12 / DES-12)
+ok(html.includes('t.done?3:2'), 'completed unpinned tasks sort below open ones');
+ok(html.includes('[...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0))'), 'completed subtasks sort below open ones');
+ok(html.includes('function flipSettle'), 'FLIP settle animation exists');
+ok(html.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion users get no animation');
+ok(html.includes('el.dataset.id=t.id') && html.includes('el.dataset.id=s.id'), 'rows carry ids for position tracking');
+
+
+// 19. Header tidy: no Clear completed, one-line buttons (REQ-13 / DES-13)
+ok(!html.includes('clearDoneBtn'), 'Clear completed button is gone (returns later as Archive)');
+ok(/header\s*{[^}]*flex-wrap:\s*nowrap/.test(cssText), 'header never wraps to two lines');
+ok(/header \.actions\s*{[^}]*flex-wrap:\s*nowrap/.test(cssText), 'header buttons stay on one line');
+
+
+// 20. Mobile header keeps its safe-area top padding (REQ-13 fix)
+ok(/header\s*{[^}]*padding-top:\s*calc\(\.75rem \+ env\(safe-area-inset-top\)\)/.test(cssText), 'compact mobile header still clears the notch / Dynamic Island');
+
+
+// 21. Swipe-right back on mobile detail (REQ-14 / DES-14)
+ok(html.includes("addEventListener('touchstart'"), 'detail view tracks touch for swipe-back');
+ok(html.includes('dx>70'), 'swipe must travel 70px to go back');
+ok(html.includes("classList.remove('show-detail')"), 'a full swipe returns to the list');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
