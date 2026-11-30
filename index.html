@@ -395,6 +395,38 @@ document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('clic
   document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('active',x===b)); render();
 }));
 document.getElementById('backBtn').addEventListener('click',()=>document.body.classList.remove('show-detail'));
+
+// Mobile: swipe right on the detail view to go back to the list (REQ-14)
+const detailPanel=document.getElementById('detailPanel');
+let swipeX=null, swipeY=null, swiping=false;
+detailPanel.addEventListener('touchstart',e=>{
+  if(!document.body.classList.contains('show-detail') || e.target.closest('input, textarea, select')){ swipeX=null; return; }
+  const t=e.touches[0]; swipeX=t.clientX; swipeY=t.clientY; swiping=false;
+},{passive:true});
+detailPanel.addEventListener('touchmove',e=>{
+  if(swipeX===null) return;
+  const t=e.touches[0], dx=t.clientX-swipeX, dy=t.clientY-swipeY;
+  if(!swiping){
+    if(dx>12 && Math.abs(dx)>Math.abs(dy)*1.5) swiping=true;
+    else if(Math.abs(dy)>12){ swipeX=null; return; }
+  }
+  if(swiping){ e.preventDefault(); detailPanel.style.transition='none'; detailPanel.style.transform=`translateX(${Math.max(dx,0)}px)`; }
+},{passive:false});
+const endSwipe=e=>{
+  if(swipeX===null) return;
+  const dx=e.changedTouches[0].clientX-swipeX;
+  detailPanel.style.transition='transform .25s ease';
+  if(swiping && dx>70){
+    detailPanel.style.transform='translateX(100%)';
+    setTimeout(()=>{ document.body.classList.remove('show-detail'); detailPanel.style.transition=''; detailPanel.style.transform=''; },240);
+  } else {
+    detailPanel.style.transform='';
+    setTimeout(()=>{ detailPanel.style.transition=''; },260);
+  }
+  swipeX=null; swiping=false;
+};
+detailPanel.addEventListener('touchend',endSwipe);
+detailPanel.addEventListener('touchcancel',endSwipe);
 document.getElementById('darkBtn').addEventListener('click',()=>{ state.dark=!state.dark; save(); render(); });
 document.getElementById('exportBtn').addEventListener('click',()=>{
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});

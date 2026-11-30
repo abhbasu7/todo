@@ -163,5 +163,11 @@ ok(/header \.actions\s*{[^}]*flex-wrap:\s*nowrap/.test(cssText), 'header buttons
 // 20. Mobile header keeps its safe-area top padding (REQ-13 fix)
 ok(/header\s*{[^}]*padding-top:\s*calc\(\.75rem \+ env\(safe-area-inset-top\)\)/.test(cssText), 'compact mobile header still clears the notch / Dynamic Island');
 
+
+// 21. Swipe-right back on mobile detail (REQ-14 / DES-14)
+ok(html.includes("addEventListener('touchstart'"), 'detail view tracks touch for swipe-back');
+ok(html.includes('dx>70'), 'swipe must travel 70px to go back');
+ok(html.includes("classList.remove('show-detail')"), 'a full swipe returns to the list');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
