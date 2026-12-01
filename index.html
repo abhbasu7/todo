@@ -161,7 +161,7 @@ function load(){
   }catch(e){}
   return {tasks:[], dark:false};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.subtasks.forEach(s=>{s.done=!!s.done}); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
@@ -251,7 +251,7 @@ function render(){
   const w={high:0,med:1,low:2};
   const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
     : sortMode==='prio' ? w[a.priority]-w[b.priority]
-    : sortMode==='new' ? b.createdAt-a.createdAt : 0;
+    : sortMode==='new' ? b.createdAt-a.createdAt : w[a.priority]-w[b.priority];
   visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || sortKey(a,b));
   list.innerHTML=visible.length?'':`<div class="empty">${state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   visible.forEach(t=>{
@@ -331,17 +331,18 @@ function render(){
     subList.querySelectorAll('.drag-over').forEach(el=>el.classList.remove('drag-over'));
   };
   if(!t.subtasks.length) subList.innerHTML=`<div class="empty">Break it down — add the first step above.</div>`;
-  [...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0)).forEach(s=>{
+  [...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0) || ({high:0,med:1,low:2}[a.priority]-{high:0,med:1,low:2}[b.priority])).forEach(s=>{
     const el=document.createElement('div');
     el.className='sub'+(s.done?' done':'');
     el.dataset.id=s.id;
     el.draggable=true;
-    el.innerHTML=`<span class="drag" title="Drag to reorder subtask">☰</span><input type="checkbox" ${s.done?'checked':''}><span class="title">${esc(s.title)}</span><button class="icon-btn edit" title="Edit">✎</button><button class="icon-btn del">×</button>`;
+    el.innerHTML=`<span class="drag" title="Drag to reorder subtask">☰</span><input type="checkbox" ${s.done?'checked':''}><span class="prio ${s.priority}" title="${s.priority} priority — tap to change"></span><span class="title">${esc(s.title)}</span><button class="icon-btn edit" title="Edit">✎</button><button class="icon-btn del">×</button>`;
     const span=el.querySelector('.title');
     const doEdit=()=>startEdit(span, s.title, v=>{ s.title=v; save(); });
     el.querySelector('.edit').addEventListener('click',doEdit);
     span.addEventListener('dblclick',doEdit);
     el.querySelector('input').addEventListener('change',e=>{ s.done=e.target.checked; save(); animateFlip=true; render(); });
+    el.querySelector('.prio').addEventListener('click',e=>{ e.stopPropagation(); s.priority = s.priority==='high' ? 'med' : s.priority==='med' ? 'low' : 'high'; save(); render(); });
     el.querySelector('.del').addEventListener('click',()=>{ t.subtasks=t.subtasks.filter(x=>x.id!==s.id); save(); render(); });
     // Keep subtask drags separate from task drags and text editing.
     el.addEventListener('dragstart',e=>{
@@ -372,7 +373,7 @@ function render(){
   });
   flipSettle(subList, prevSubRects); animateFlip=false;
   const input=detail.querySelector('#subInput');
-  const addSub=()=>{ const v=input.value.trim(); if(!v) return; t.subtasks.push({id:uid(),title:v,done:false}); save(); render(); const n=document.querySelector('#subInput'); if(n) n.focus(); };
+  const addSub=()=>{ const v=input.value.trim(); if(!v) return; t.subtasks.push({id:uid(),title:v,done:false,priority:'med'}); save(); render(); const n=document.querySelector('#subInput'); if(n) n.focus(); };
   detail.querySelector('#addSubBtn').addEventListener('click',addSub);
   input.addEventListener('keydown',e=>{ if(e.key==='Enter') addSub(); });
   detail.querySelector('#dupBtn').addEventListener('click',()=>{

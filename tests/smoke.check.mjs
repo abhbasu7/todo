@@ -148,7 +148,7 @@ ok(html.includes('state.controlsCollapsed'), 'collapsed state is remembered');
 
 // 18. Completion settle: done sinks, open rises, animated (REQ-12 / DES-12)
 ok(html.includes('t.done?3:2'), 'completed unpinned tasks sort below open ones');
-ok(html.includes('[...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0))'), 'completed subtasks sort below open ones');
+ok(html.includes('[...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0) ||'), 'completed subtasks sort below open ones');
 ok(html.includes('function flipSettle'), 'FLIP settle animation exists');
 ok(html.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion users get no animation');
 ok(html.includes('el.dataset.id=t.id') && html.includes('el.dataset.id=s.id'), 'rows carry ids for position tracking');
@@ -168,6 +168,14 @@ ok(/header\s*{[^}]*padding-top:\s*calc\(\.75rem \+ env\(safe-area-inset-top\)\)/
 ok(html.includes("addEventListener('touchstart'"), 'detail view tracks touch for swipe-back');
 ok(html.includes('dx>70'), 'swipe must travel 70px to go back');
 ok(html.includes("classList.remove('show-detail')"), 'a full swipe returns to the list');
+
+
+// 22. High-priority bubbling (REQ-15 / DES-15, Abhi's call over the default advice)
+ok(html.includes("s.priority=s.priority||'med'"), 'subtasks gain a priority, default med');
+ok(html.includes(": w[a.priority]-w[b.priority];"), 'manual task order bubbles high priority within each group');
+ok(html.includes("({high:0,med:1,low:2}[a.priority]"), 'subtask order bubbles high priority among open subtasks');
+ok(html.includes("s.priority==='high' ? 'med'"), 'subtask priority dot cycles high-med-low on tap');
+
 
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
