@@ -39,6 +39,8 @@
   .controls-toggle { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.75rem; line-height:1; padding:.25rem; margin-top:.25rem; }
   .controls-toggle:hover { color:var(--text); }
   .left.collapsed .add-row, .left.collapsed .search, .left.collapsed .row2 { display:none; }
+  .title-row { display:flex; gap:.375rem; align-items:flex-start; } .title-row h2 { flex:1; min-width:0; margin:0; }
+  #detailContent.meta-collapsed .fields, #detailContent.meta-collapsed #notesInput { display:none; }
   .right { flex:1; background:var(--panel2); }
   #detailContent { max-width:46rem; margin-inline:auto; }
   .add-row { display:flex; gap:.5rem; margin-bottom:.5rem; }
@@ -255,7 +257,8 @@ function render(){
   visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || sortKey(a,b));
   list.innerHTML=visible.length?'':`<div class="empty">${state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   visible.forEach(t=>{
-    const doneSubs=t.subtasks.filter(s=>s.done).length;
+    detail.classList.toggle('meta-collapsed', !!state.detailCollapsed);
+  const doneSubs=t.subtasks.filter(s=>s.done).length;
     const el=document.createElement('div');
     el.className='task'+(t.done?' done':'')+(t.id===selectedId?' selected':'');
     el.dataset.id=t.id;
@@ -298,10 +301,11 @@ function render(){
   const prevSubRects=animateFlip?captureRects(detail.querySelector('#subList')):null;
   const t=selected();
   if(!t){ detail.innerHTML=`<div class="empty">Select a task on the left<br>to see its subtasks here.</div>`; return; }
+  detail.classList.toggle('meta-collapsed', !!state.detailCollapsed);
   const doneSubs=t.subtasks.filter(s=>s.done).length;
   const pct=t.subtasks.length?Math.round(doneSubs/t.subtasks.length*100):0;
   detail.innerHTML=`
-    <h2 id="detailTitle" title="Double-click to edit">${esc(t.title)}</h2>
+    <div class="title-row"><h2 id="detailTitle" title="Double-click to edit">${esc(t.title)}</h2><button type="button" id="detailToggle" class="icon-btn" title="Show or hide date, priority and notes">${state.detailCollapsed?'⌄':'⌃'}</button></div>
     <div class="hint">Double-click title to edit • ${t.subtasks.length?`${doneSubs} of ${t.subtasks.length} subtasks done (${pct}%)`:'No subtasks yet'}</div>
     <div class="progress"><div style="width:${pct}%"></div></div>
     <div class="fields">
@@ -317,6 +321,7 @@ function render(){
     <div id="subList"></div>
     <div class="hint">Drag ☰ to reorder subtasks. Order saves automatically.</div>
     <div class="action-bar"><button class="danger" id="delTaskBtn">Delete task</button><button class="ghost" id="dupBtn">Duplicate</button></div>`;
+  detail.querySelector('#detailToggle').addEventListener('click',()=>{ state.detailCollapsed=!state.detailCollapsed; save(); render(); });
   detail.querySelector('#detailTitle').addEventListener('dblclick',e=>{
     startEdit(e.target, t.title, v=>{ t.title=v; save(); });
   });

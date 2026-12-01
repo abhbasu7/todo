@@ -177,5 +177,11 @@ ok(html.includes("({high:0,med:1,low:2}[a.priority]"), 'subtask order bubbles hi
 ok(html.includes("s.priority==='high' ? 'med'"), 'subtask priority dot cycles high-med-low on tap');
 
 
+// 23. Detail view: collapse date + priority + notes (REQ-16 / DES-16)
+ok(html.includes('id="detailToggle"'), 'title line carries the collapse arrow at its end');
+ok(cssText.includes('#detailContent.meta-collapsed .fields'), 'collapsed state hides due date + priority');
+ok(cssText.includes('#detailContent.meta-collapsed #notesInput'), 'collapsed state hides the notes');
+ok(html.includes('state.detailCollapsed=!state.detailCollapsed'), 'the collapse choice persists in state');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
