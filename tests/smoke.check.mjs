@@ -183,5 +183,10 @@ ok(cssText.includes('#detailContent.meta-collapsed .fields'), 'collapsed state h
 ok(cssText.includes('#detailContent.meta-collapsed #notesInput'), 'collapsed state hides the notes');
 ok(html.includes('state.detailCollapsed=!state.detailCollapsed'), 'the collapse choice persists in state');
 
+
+// 24. Regression pin: the collapse toggle must sit after const detail exists
+ok((html.match(/detail\.classList\.toggle\('meta-collapsed'/g)||[]).length===1, 'collapse toggle applied exactly once');
+ok(html.indexOf("detail.classList.toggle('meta-collapsed'") > html.indexOf("const detail=document.getElementById('detailContent')"), 'collapse toggle runs after the detail element exists');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);

@@ -257,7 +257,6 @@ function render(){
   visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || sortKey(a,b));
   list.innerHTML=visible.length?'':`<div class="empty">${state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   visible.forEach(t=>{
-    detail.classList.toggle('meta-collapsed', !!state.detailCollapsed);
   const doneSubs=t.subtasks.filter(s=>s.done).length;
     const el=document.createElement('div');
     el.className='task'+(t.done?' done':'')+(t.id===selectedId?' selected':'');
