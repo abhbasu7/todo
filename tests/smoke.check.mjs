@@ -188,5 +188,9 @@ ok(html.includes('state.detailCollapsed=!state.detailCollapsed'), 'the collapse 
 ok((html.match(/detail\.classList\.toggle\('meta-collapsed'/g)||[]).length===1, 'collapse toggle applied exactly once');
 ok(html.indexOf("detail.classList.toggle('meta-collapsed'") > html.indexOf("const detail=document.getElementById('detailContent')"), 'collapse toggle runs after the detail element exists');
 
+
+// 25. Dark mode declares its color scheme (REQ-13 follow-up, found 2026-12-02)
+ok(cssText.includes('body.dark { color-scheme:dark;'), 'dark theme declares color-scheme so native dropdown arrows render light');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
