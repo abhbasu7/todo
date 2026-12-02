@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <style>
   :root { --bg:#fbf3d9; --panel:#fffdf5; --panel2:#faf0d0; --text:#2a2110; --muted:#7d6f4a; --border:#eadfbc; --head:#fffdf5; --head-text:#2a2110; --head-btn:#faf0d0; --head-btn-text:#2a2110; --head-btn-border:#eadfbc; --head-border:#eadfbc; --hover:#faf0d0; --focus:#b45309; --accent:#b45309; --accent-text:#ffffff; --danger-hover:#fee2e2; --danger-text:#b91c1c; --chip-today-bg:#fef3c7; --chip-today-text:#92400e; --chip-over-bg:#fee2e2; --chip-over-text:#991b1b; --drag-sub:#0f766e; --scroll-thumb:#e0d3a8; --scroll-thumb-hover:#c9b478; }
-  body.dark { --bg:#03061a; --panel:#121f45; --panel2:#0a1430; --text:#ecf0fb; --muted:#b0bedd; --border:#354b8f; --head:#121f45; --head-text:#ecf0fb; --head-btn:#243a70; --head-btn-text:#ecf0fb; --head-btn-border:#3d5ca3; --head-border:#354b8f; --hover:#1e3268; --focus:#60a5fa; --accent:#4f8ff7; --accent-text:#ffffff; --danger-hover:#450a0a; --danger-text:#f87171; --chip-today-bg:#572303; --chip-today-text:#fcd34d; --chip-over-bg:#450a0a; --chip-over-text:#fca5a5; --drag-sub:#2dd4bf; --scroll-thumb:#26386e; --scroll-thumb-hover:#3d5ca3; }
+  body.dark { color-scheme:dark; --bg:#03061a; --panel:#121f45; --panel2:#0a1430; --text:#ecf0fb; --muted:#b0bedd; --border:#354b8f; --head:#121f45; --head-text:#ecf0fb; --head-btn:#243a70; --head-btn-text:#ecf0fb; --head-btn-border:#3d5ca3; --head-border:#354b8f; --hover:#1e3268; --focus:#60a5fa; --accent:#4f8ff7; --accent-text:#ffffff; --danger-hover:#450a0a; --danger-text:#f87171; --chip-today-bg:#572303; --chip-today-text:#fcd34d; --chip-over-bg:#450a0a; --chip-over-text:#fca5a5; --drag-sub:#2dd4bf; --scroll-thumb:#26386e; --scroll-thumb-hover:#3d5ca3; }
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); height:100dvh; display:flex; flex-direction:column; }
   header { padding:1rem; padding-top:calc(1rem + env(safe-area-inset-top)); background:var(--head); color:var(--head-text); border-bottom:1px solid var(--head-border); display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:nowrap; }
@@ -39,6 +39,8 @@
   .controls-toggle { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.75rem; line-height:1; padding:.25rem; margin-top:.25rem; }
   .controls-toggle:hover { color:var(--text); }
   .left.collapsed .add-row, .left.collapsed .search, .left.collapsed .row2, .left.collapsed .proj-row { display:none; }
+  .title-row { display:flex; gap:.375rem; align-items:flex-start; } .title-row h2 { flex:1; min-width:0; margin:0; }
+  #detailContent.meta-collapsed .fields, #detailContent.meta-collapsed #notesInput { display:none; }
   .right { flex:1; background:var(--panel2); }
   #detailContent { max-width:46rem; margin-inline:auto; }
   .add-row { display:flex; gap:.5rem; margin-bottom:.5rem; }
@@ -168,7 +170,7 @@ function load(){
   }catch(e){}
   return {tasks:[], dark:false, projects:[]};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{s.done=!!s.done}); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
@@ -275,11 +277,11 @@ function render(){
   const w={high:0,med:1,low:2};
   const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
     : sortMode==='prio' ? w[a.priority]-w[b.priority]
-    : sortMode==='new' ? b.createdAt-a.createdAt : 0;
+    : sortMode==='new' ? b.createdAt-a.createdAt : w[a.priority]-w[b.priority];
   visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || sortKey(a,b));
   list.innerHTML=visible.length?'':`<div class="empty">${state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   visible.forEach(t=>{
-    const doneSubs=t.subtasks.filter(s=>s.done).length;
+  const doneSubs=t.subtasks.filter(s=>s.done).length;
     const el=document.createElement('div');
     el.className='task'+(t.done?' done':'')+(t.id===selectedId?' selected':'');
     el.dataset.id=t.id;
@@ -323,10 +325,11 @@ function render(){
   const prevSubRects=animateFlip?captureRects(detail.querySelector('#subList')):null;
   const t=selected();
   if(!t){ detail.innerHTML=`<div class="empty">Select a task on the left<br>to see its subtasks here.</div>`; return; }
+  detail.classList.toggle('meta-collapsed', !!state.detailCollapsed);
   const doneSubs=t.subtasks.filter(s=>s.done).length;
   const pct=t.subtasks.length?Math.round(doneSubs/t.subtasks.length*100):0;
   detail.innerHTML=`
-    <h2 id="detailTitle" title="Double-click to edit">${esc(t.title)}</h2>
+    <div class="title-row"><h2 id="detailTitle" title="Double-click to edit">${esc(t.title)}</h2><button type="button" id="detailToggle" class="icon-btn" title="Show or hide date, priority and notes">${state.detailCollapsed?'⌄':'⌃'}</button></div>
     <div class="hint">Double-click title to edit • ${t.subtasks.length?`${doneSubs} of ${t.subtasks.length} subtasks done (${pct}%)`:'No subtasks yet'}</div>
     <div class="progress"><div style="width:${pct}%"></div></div>
     <div class="fields">
@@ -346,6 +349,7 @@ function render(){
     <div id="subList"></div>
     <div class="hint">Drag ☰ to reorder subtasks. Order saves automatically.</div>
     <div class="action-bar"><button class="danger" id="delTaskBtn">Delete task</button><button class="ghost" id="dupBtn">Duplicate</button></div>`;
+  detail.querySelector('#detailToggle').addEventListener('click',()=>{ state.detailCollapsed=!state.detailCollapsed; save(); render(); });
   detail.querySelector('#detailTitle').addEventListener('dblclick',e=>{
     startEdit(e.target, t.title, v=>{ t.title=v; save(); });
   });
@@ -361,17 +365,18 @@ function render(){
     subList.querySelectorAll('.drag-over').forEach(el=>el.classList.remove('drag-over'));
   };
   if(!t.subtasks.length) subList.innerHTML=`<div class="empty">Break it down — add the first step above.</div>`;
-  [...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0)).forEach(s=>{
+  [...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0) || ({high:0,med:1,low:2}[a.priority]-{high:0,med:1,low:2}[b.priority])).forEach(s=>{
     const el=document.createElement('div');
     el.className='sub'+(s.done?' done':'');
     el.dataset.id=s.id;
     el.draggable=true;
-    el.innerHTML=`<span class="drag" title="Drag to reorder subtask">☰</span><input type="checkbox" ${s.done?'checked':''}><span class="title">${esc(s.title)}</span><button class="icon-btn edit" title="Edit">✎</button><button class="icon-btn del">×</button>`;
+    el.innerHTML=`<span class="drag" title="Drag to reorder subtask">☰</span><input type="checkbox" ${s.done?'checked':''}><span class="prio ${s.priority}" title="${s.priority} priority — tap to change"></span><span class="title">${esc(s.title)}</span><button class="icon-btn edit" title="Edit">✎</button><button class="icon-btn del">×</button>`;
     const span=el.querySelector('.title');
     const doEdit=()=>startEdit(span, s.title, v=>{ s.title=v; save(); });
     el.querySelector('.edit').addEventListener('click',doEdit);
     span.addEventListener('dblclick',doEdit);
     el.querySelector('input').addEventListener('change',e=>{ s.done=e.target.checked; save(); animateFlip=true; render(); });
+    el.querySelector('.prio').addEventListener('click',e=>{ e.stopPropagation(); s.priority = s.priority==='high' ? 'med' : s.priority==='med' ? 'low' : 'high'; save(); render(); });
     el.querySelector('.del').addEventListener('click',()=>{ t.subtasks=t.subtasks.filter(x=>x.id!==s.id); save(); render(); });
     // Keep subtask drags separate from task drags and text editing.
     el.addEventListener('dragstart',e=>{
@@ -402,7 +407,7 @@ function render(){
   });
   flipSettle(subList, prevSubRects); animateFlip=false;
   const input=detail.querySelector('#subInput');
-  const addSub=()=>{ const v=input.value.trim(); if(!v) return; t.subtasks.push({id:uid(),title:v,done:false}); save(); render(); const n=document.querySelector('#subInput'); if(n) n.focus(); };
+  const addSub=()=>{ const v=input.value.trim(); if(!v) return; t.subtasks.push({id:uid(),title:v,done:false,priority:'med'}); save(); render(); const n=document.querySelector('#subInput'); if(n) n.focus(); };
   detail.querySelector('#addSubBtn').addEventListener('click',addSub);
   input.addEventListener('keydown',e=>{ if(e.key==='Enter') addSub(); });
   detail.querySelector('#dupBtn').addEventListener('click',()=>{

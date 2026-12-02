@@ -148,7 +148,7 @@ ok(html.includes('state.controlsCollapsed'), 'collapsed state is remembered');
 
 // 18. Completion settle: done sinks, open rises, animated (REQ-12 / DES-12)
 ok(html.includes('t.done?3:2'), 'completed unpinned tasks sort below open ones');
-ok(html.includes('[...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0))'), 'completed subtasks sort below open ones');
+ok(html.includes('[...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0) ||'), 'completed subtasks sort below open ones');
 ok(html.includes('function flipSettle'), 'FLIP settle animation exists');
 ok(html.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion users get no animation');
 ok(html.includes('el.dataset.id=t.id') && html.includes('el.dataset.id=s.id'), 'rows carry ids for position tracking');
@@ -170,7 +170,30 @@ ok(html.includes('dx>70'), 'swipe must travel 70px to go back');
 ok(html.includes("classList.remove('show-detail')"), 'a full swipe returns to the list');
 
 
-// 22. Projects, phase 1 of V3 (REQ-17 / DES-17)
+// 22. High-priority bubbling (REQ-15 / DES-15, Abhi's call over the default advice)
+ok(html.includes("s.priority=s.priority||'med'"), 'subtasks gain a priority, default med');
+ok(html.includes(": w[a.priority]-w[b.priority];"), 'manual task order bubbles high priority within each group');
+ok(html.includes("({high:0,med:1,low:2}[a.priority]"), 'subtask order bubbles high priority among open subtasks');
+ok(html.includes("s.priority==='high' ? 'med'"), 'subtask priority dot cycles high-med-low on tap');
+
+
+// 23. Detail view: collapse date + priority + notes (REQ-16 / DES-16)
+ok(html.includes('id="detailToggle"'), 'title line carries the collapse arrow at its end');
+ok(cssText.includes('#detailContent.meta-collapsed .fields'), 'collapsed state hides due date + priority');
+ok(cssText.includes('#detailContent.meta-collapsed #notesInput'), 'collapsed state hides the notes');
+ok(html.includes('state.detailCollapsed=!state.detailCollapsed'), 'the collapse choice persists in state');
+
+
+// 24. Regression pin: the collapse toggle must sit after const detail exists
+ok((html.match(/detail\.classList\.toggle\('meta-collapsed'/g)||[]).length===1, 'collapse toggle applied exactly once');
+ok(html.indexOf("detail.classList.toggle('meta-collapsed'") > html.indexOf("const detail=document.getElementById('detailContent')"), 'collapse toggle runs after the detail element exists');
+
+
+// 25. Dark mode declares its color scheme (REQ-13 follow-up, found 2026-12-02)
+ok(cssText.includes('body.dark { color-scheme:dark;'), 'dark theme declares color-scheme so native dropdown arrows render light');
+
+
+// 26. Projects, phase 1 of V3 (REQ-17 / DES-17)
 ok(html.includes('id="projectSel"'), 'list pane has the project switcher');
 ok(html.includes("t.projectId=t.projectId||null"), 'tasks carry a projectId, default Inbox');
 ok(html.includes("scNow==='inbox'?!t.projectId:t.projectId===scNow"), 'the list filters by the selected project');
