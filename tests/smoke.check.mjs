@@ -201,5 +201,13 @@ ok(html.includes('id="projSel"'), 'detail pane can move a task between projects'
 ok(html.includes('Its tasks move to Inbox'), 'deleting a project rehomes its tasks to Inbox');
 ok(html.includes('state.projects.push(p)'), 'new projects can be created');
 
+
+// 27. Views: Today + Upcoming (REQ-18 / DES-18, V3 phase 2)
+ok(html.includes('id="viewSel"'), 'a View selector sits beside Sort');
+ok(html.includes("vm==='today'"), 'Today view shows overdue + due-today, active only');
+ok(html.includes("vm==='upcoming'"), 'Upcoming view covers the next 7 days');
+ok(html.includes('group-head'), 'Upcoming groups tasks under date headers');
+ok(html.includes('state.viewMode=e.target.value'), 'the chosen view persists');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);

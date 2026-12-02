@@ -50,6 +50,8 @@
   .row2 { display:flex; gap:.5rem; margin-bottom:.5rem; align-items:center; flex-wrap:wrap; }
   .proj-row { display:flex; gap:.375rem; margin-bottom:.5rem; align-items:center; } .proj-row select { flex:1; min-width:0; } .proj-row .icon-btn:disabled { opacity:.3; cursor:default; }
   .filters { display:flex; gap:.5rem; }
+  .left[data-vm="today"] .filters, .left[data-vm="upcoming"] .filters { display:none; }
+  .group-head { font-size:.75rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; padding:.625rem .25rem .25rem; }
   .filters button { height:2.5rem; padding:0 .75rem; border-radius:999px; border:1px solid var(--border); background:var(--panel); color:var(--text); cursor:pointer; font-size:.875rem; }
   .filters button.active { background:var(--accent); color:var(--accent-text); }
   select { height:2.5rem; padding:0 .5rem; border-radius:.5rem; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:1rem; }
@@ -140,6 +142,11 @@
         <button data-filter="active">Active</button>
         <button data-filter="done">Done</button>
       </div>
+      <select id="viewSel" title="View">
+        <option value="list">View: List</option>
+        <option value="today">View: Today</option>
+        <option value="upcoming">View: Upcoming</option>
+      </select>
       <select id="sortSel" title="Sort">
         <option value="manual">Sort: Manual</option>
         <option value="due">Sort: Due date</option>
@@ -268,9 +275,17 @@ function render(){
   const list=document.getElementById('taskList');
   const prevTaskRects=animateFlip?captureRects(list):null;
   const scNow=projectScope();
+  const vm=state.viewMode||'list';
+  document.querySelector('.left').dataset.vm=vm;
+  document.getElementById('viewSel').value=vm;
+  const inWindow=t=>{
+    if(vm==='today') return !t.done && !!t.due && t.due<=todayStr();
+    if(vm==='upcoming'){ const end=new Date(); end.setDate(end.getDate()+7); return !t.done && !!t.due && t.due>todayStr() && t.due<=end.toISOString().slice(0,10); }
+    return filter==='all'?true:filter==='active'?!t.done:t.done;
+  };
   let visible=state.tasks.filter(t=>
     (scNow==='all'?true:scNow==='inbox'?!t.projectId:t.projectId===scNow) &&
-    (filter==='all'?true:filter==='active'?!t.done:t.done) &&
+    inWindow(t) &&
     (!query || t.title.toLowerCase().includes(query) || t.notes.toLowerCase().includes(query) || t.subtasks.some(s=>s.title.toLowerCase().includes(query)))
   );
   const pinRank=t=>t.pinned?(t.done?1:0):(t.done?3:2);
@@ -278,9 +293,17 @@ function render(){
   const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
     : sortMode==='prio' ? w[a.priority]-w[b.priority]
     : sortMode==='new' ? b.createdAt-a.createdAt : w[a.priority]-w[b.priority];
-  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || sortKey(a,b));
-  list.innerHTML=visible.length?'':`<div class="empty">${state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
+  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || (vm==='list' ? sortKey(a,b) : (a.due||'9999').localeCompare(b.due||'9999') || w[a.priority]-w[b.priority]));
+  list.innerHTML=visible.length?'':`<div class="empty">${vm==='today'?'Nothing due today.':vm==='upcoming'?'Nothing due in the next 7 days.':state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
+  let lastDue=null;
   visible.forEach(t=>{
+    if(vm==='upcoming' && t.due!==lastDue){
+      lastDue=t.due;
+      const gh=document.createElement('div');
+      gh.className='group-head';
+      gh.textContent=new Date(t.due+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+      list.appendChild(gh);
+    }
   const doneSubs=t.subtasks.filter(s=>s.done).length;
     const el=document.createElement('div');
     el.className='task'+(t.done?' done':'')+(t.id===selectedId?' selected':'');
@@ -425,6 +448,7 @@ document.getElementById('addTaskBtn').addEventListener('click',submitTask);
 taskInput.addEventListener('keydown',e=>{ if(e.key==='Enter') submitTask(); });
 document.getElementById('searchInput').addEventListener('input',e=>{ query=e.target.value.trim().toLowerCase(); render(); });
 document.getElementById('sortSel').addEventListener('change',e=>{ sortMode=e.target.value; render(); });
+document.getElementById('viewSel').addEventListener('change',e=>{ state.viewMode=e.target.value; save(); render(); });
 document.getElementById('projectSel').addEventListener('change',e=>{ state.projectScope=e.target.value; save(); render(); });
 document.getElementById('addProjectBtn').addEventListener('click',()=>{
   const name=(prompt('Project name')||'').trim(); if(!name) return;
