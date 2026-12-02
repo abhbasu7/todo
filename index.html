@@ -38,7 +38,7 @@
   .left { width:44%; max-width:500px; border-right:1px solid var(--border); background:var(--panel); }
   .controls-toggle { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.75rem; line-height:1; padding:.25rem; margin-top:.25rem; }
   .controls-toggle:hover { color:var(--text); }
-  .left.collapsed .add-row, .left.collapsed .search, .left.collapsed .row2 { display:none; }
+  .left.collapsed .add-row, .left.collapsed .search, .left.collapsed .row2, .left.collapsed .proj-row { display:none; }
   .right { flex:1; background:var(--panel2); }
   #detailContent { max-width:46rem; margin-inline:auto; }
   .add-row { display:flex; gap:.5rem; margin-bottom:.5rem; }
@@ -46,6 +46,7 @@
   .add-row button { height:2.75rem; padding:0 1rem; background:var(--accent); color:var(--accent-text); border:1px solid var(--border); border-radius:.5rem; cursor:pointer; font-weight:600; font-size:1rem; }
   .search { width:100%; height:2.75rem; padding:0 .75rem; border:1px solid var(--border); border-radius:.5rem; font-size:1rem; margin-bottom:.5rem; background:var(--panel); color:var(--text); }
   .row2 { display:flex; gap:.5rem; margin-bottom:.5rem; align-items:center; flex-wrap:wrap; }
+  .proj-row { display:flex; gap:.375rem; margin-bottom:.5rem; align-items:center; } .proj-row select { flex:1; min-width:0; } .proj-row .icon-btn:disabled { opacity:.3; cursor:default; }
   .filters { display:flex; gap:.5rem; }
   .filters button { height:2.5rem; padding:0 .75rem; border-radius:999px; border:1px solid var(--border); background:var(--panel); color:var(--text); cursor:pointer; font-size:.875rem; }
   .filters button.active { background:var(--accent); color:var(--accent-text); }
@@ -120,6 +121,12 @@
 </header>
 <div class="layout">
   <section class="panel left">
+    <div class="proj-row">
+      <select id="projectSel" title="Project"></select>
+      <button class="icon-btn" id="addProjectBtn" title="New project">＋</button>
+      <button class="icon-btn" id="renameProjectBtn" title="Rename project">✎</button>
+      <button class="icon-btn" id="delProjectBtn" title="Delete project (tasks move to Inbox)">×</button>
+    </div>
     <div class="add-row">
       <input id="taskInput" placeholder="Add a task and press Enter…" maxlength="300">
       <button id="addTaskBtn">Add</button>
@@ -157,15 +164,17 @@ function load(){
   try{
     let raw=localStorage.getItem(KEY);
     if(!raw){ const old=localStorage.getItem(OLD_KEY); if(old){ raw=old; } } // migrate v1
-    if(raw){ const p=JSON.parse(raw); if(p&&Array.isArray(p.tasks)){ p.tasks.forEach(normalize); return p; } }
+    if(raw){ const p=JSON.parse(raw); if(p&&Array.isArray(p.tasks)){ p.tasks.forEach(normalize); p.projects=Array.isArray(p.projects)?p.projects:[]; return p; } }
   }catch(e){}
-  return {tasks:[], dark:false};
+  return {tasks:[], dark:false, projects:[]};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.subtasks.forEach(s=>{s.done=!!s.done}); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{s.done=!!s.done}); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
 function selected(){ return state.tasks.find(t=>t.id===selectedId)||null; }
+function projectName(id){ const p=(state.projects||[]).find(p=>p.id===id); return p?p.name:'Inbox'; }
+function projectScope(){ return state.projectScope||'all'; }
 function todayStr(){ const d=new Date(); return d.toISOString().slice(0,10); }
 function dueClass(t){ if(!t.due||t.done) return 'due'; if(t.due<todayStr()) return 'due overdue'; if(t.due===todayStr()) return 'due today'; return 'due'; }
 function dueLabel(t){ if(t.due<todayStr()&&!t.done) return '⚠ '+t.due; if(t.due===todayStr()) return 'Today'; return t.due; }
@@ -195,7 +204,8 @@ function startEdit(span, current, onSave){
 
 function addTask(title){
   title=(title||'').trim(); if(!title) return;
-  const t={id:uid(),title,done:false,createdAt:Date.now(),subtasks:[],notes:'',due:'',priority:'med'};
+  const sc=projectScope();
+  const t={id:uid(),title,done:false,createdAt:Date.now(),subtasks:[],notes:'',due:'',priority:'med',projectId:(sc!=='all'&&sc!=='inbox')?sc:null};
   state.tasks.unshift(t); selectedId=t.id; save(); render();
 }
 function deleteTask(id){
@@ -240,10 +250,24 @@ function render(){
   document.body.classList.toggle('dark', !!state.dark);
   document.getElementById('darkBtn').textContent = state.dark ? '☀️ Light' : '🌙 Dark';
   document.querySelector('meta[name="theme-color"]').content = state.dark ? '#121f45' : '#fffdf5';
+  // Project switcher options (rebuilt only when projects/counts change)
+  const pSel=document.getElementById('projectSel');
+  const openCount=pid=>state.tasks.filter(t=>!t.done && (pid==='inbox'?!t.projectId:t.projectId===pid)).length;
+  const sig='all:'+state.tasks.filter(t=>!t.done).length+'|inbox:'+openCount('inbox')+'|'+(state.projects||[]).map(p=>p.id+':'+p.name+':'+openCount(p.id)).join('|');
+  if(pSel.dataset.sig!==sig){
+    pSel.dataset.sig=sig;
+    pSel.innerHTML=`<option value="all">All projects (${state.tasks.filter(t=>!t.done).length})</option><option value="inbox">Inbox (${openCount('inbox')})</option>`+(state.projects||[]).map(p=>`<option value="${p.id}">${esc(p.name)} (${openCount(p.id)})</option>`).join('');
+  }
+  pSel.value=projectScope();
+  const curProj=(state.projects||[]).find(p=>p.id===projectScope());
+  document.getElementById('renameProjectBtn').disabled=!curProj;
+  document.getElementById('delProjectBtn').disabled=!curProj;
   // Left
   const list=document.getElementById('taskList');
   const prevTaskRects=animateFlip?captureRects(list):null;
+  const scNow=projectScope();
   let visible=state.tasks.filter(t=>
+    (scNow==='all'?true:scNow==='inbox'?!t.projectId:t.projectId===scNow) &&
     (filter==='all'?true:filter==='active'?!t.done:t.done) &&
     (!query || t.title.toLowerCase().includes(query) || t.notes.toLowerCase().includes(query) || t.subtasks.some(s=>s.title.toLowerCase().includes(query)))
   );
@@ -266,6 +290,7 @@ function render(){
       <span class="title">${esc(t.title)}</span>
       ${t.due?`<span class="badge ${dueClass(t)}">${dueLabel(t)}</span>`:''}
       ${t.subtasks.length?`<span class="meta">${doneSubs}/${t.subtasks.length}</span>`:''}
+      ${(scNow==='all'&&t.projectId)?`<span class="meta">📁 ${esc(projectName(t.projectId))}</span>`:''}
       <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}">📌</button>
       <button class="icon-btn edit" title="Edit">✎</button>
       <button class="icon-btn del" title="Delete">×</button>`;
@@ -306,6 +331,10 @@ function render(){
     <div class="progress"><div style="width:${pct}%"></div></div>
     <div class="fields">
       <label>Due date <input type="date" id="dueInput" value="${t.due||''}"></label>
+      <label>Project <select id="projSel">
+        <option value="" ${!t.projectId?'selected':''}>Inbox</option>
+        ${(state.projects||[]).map(p=>`<option value="${p.id}" ${t.projectId===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
+      </select></label>
       <label>Priority <select id="prioSel">
         <option value="high" ${t.priority==='high'?'selected':''}>🔴 High</option>
         <option value="med" ${t.priority==='med'?'selected':''}>🟡 Medium</option>
@@ -322,6 +351,7 @@ function render(){
   });
   detail.querySelector('#dueInput').addEventListener('change',e=>{ t.due=e.target.value; save(); render(); });
   detail.querySelector('#prioSel').addEventListener('change',e=>{ t.priority=e.target.value; save(); render(); });
+  detail.querySelector('#projSel').addEventListener('change',e=>{ t.projectId=e.target.value||null; save(); render(); });
   let noteTimer;
   detail.querySelector('#notesInput').addEventListener('input',e=>{ t.notes=e.target.value; clearTimeout(noteTimer); noteTimer=setTimeout(save,300); });
   const subList=detail.querySelector('#subList');
@@ -390,6 +420,22 @@ document.getElementById('addTaskBtn').addEventListener('click',submitTask);
 taskInput.addEventListener('keydown',e=>{ if(e.key==='Enter') submitTask(); });
 document.getElementById('searchInput').addEventListener('input',e=>{ query=e.target.value.trim().toLowerCase(); render(); });
 document.getElementById('sortSel').addEventListener('change',e=>{ sortMode=e.target.value; render(); });
+document.getElementById('projectSel').addEventListener('change',e=>{ state.projectScope=e.target.value; save(); render(); });
+document.getElementById('addProjectBtn').addEventListener('click',()=>{
+  const name=(prompt('Project name')||'').trim(); if(!name) return;
+  const p={id:uid(),name}; state.projects=state.projects||[]; state.projects.push(p); state.projectScope=p.id; save(); render();
+});
+document.getElementById('renameProjectBtn').addEventListener('click',()=>{
+  const p=(state.projects||[]).find(p=>p.id===projectScope()); if(!p) return;
+  const name=(prompt('Rename project',p.name)||'').trim(); if(!name) return;
+  p.name=name; save(); render();
+});
+document.getElementById('delProjectBtn').addEventListener('click',()=>{
+  const p=(state.projects||[]).find(p=>p.id===projectScope()); if(!p) return;
+  if(!confirm(`Delete project "${p.name}"? Its tasks move to Inbox.`)) return;
+  state.tasks.forEach(t=>{ if(t.projectId===p.id) t.projectId=null; });
+  state.projects=state.projects.filter(x=>x.id!==p.id); state.projectScope='all'; save(); render();
+});
 document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{
   filter=b.dataset.filter;
   document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('active',x===b)); render();

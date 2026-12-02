@@ -169,5 +169,14 @@ ok(html.includes("addEventListener('touchstart'"), 'detail view tracks touch for
 ok(html.includes('dx>70'), 'swipe must travel 70px to go back');
 ok(html.includes("classList.remove('show-detail')"), 'a full swipe returns to the list');
 
+
+// 22. Projects, phase 1 of V3 (REQ-17 / DES-17)
+ok(html.includes('id="projectSel"'), 'list pane has the project switcher');
+ok(html.includes("t.projectId=t.projectId||null"), 'tasks carry a projectId, default Inbox');
+ok(html.includes("scNow==='inbox'?!t.projectId:t.projectId===scNow"), 'the list filters by the selected project');
+ok(html.includes('id="projSel"'), 'detail pane can move a task between projects');
+ok(html.includes('Its tasks move to Inbox'), 'deleting a project rehomes its tasks to Inbox');
+ok(html.includes('state.projects.push(p)'), 'new projects can be created');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
