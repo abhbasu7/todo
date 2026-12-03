@@ -216,6 +216,7 @@ ok(html.includes('rotate(-45 12 12)'), 'the pin is a tilted pushpin, not a map p
 ok(html.includes('data-pinstyle="2"'), 'a second pushpin style is offered for comparison');
 ok(html.includes('M12 19.5'), 'style 2 is a straight top-down pushpin');
 ok(html.includes('data-pinstyle="3"'), 'a third, simpler round-head pushpin is offered');
+ok(cssText.includes('@media (hover:hover) and (pointer:fine) { .icon-btn.pin:hover'), 'pin hover is gated to real-hover devices so iOS taps are not swallowed');
 ok(cssText.includes('.icon-btn.pin.on { color:var(--accent); }'), 'a pinned task shows the pin in the accent color');
 ok(!cssText.includes('.icon-btn.pin { opacity:.35'), 'the faint grayscale emoji treatment is gone');
 
