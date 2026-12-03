@@ -314,7 +314,7 @@ function render(){
       ${t.due?`<span class="badge ${dueClass(t)}">${dueLabel(t)}</span>`:''}
       ${t.subtasks.length?`<span class="meta">${doneSubs}/${t.subtasks.length}</span>`:''}
       ${(scNow==='all'&&t.projectId)?`<span class="meta">📁 ${esc(projectName(t.projectId))}</span>`:''}
-      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></button>
+      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="9.6" y="3.5" width="4.8" height="9" rx="2.2"/><rect x="6.6" y="11.6" width="10.8" height="2.8" rx="1.4"/><path d="M12 21.2 9.1 14.4h5.8z"/></g></svg></button>
       <button class="icon-btn edit" title="Edit">✎</button>
       <button class="icon-btn del" title="Delete">×</button>`;
     const titleSpan=el.querySelector('.title');

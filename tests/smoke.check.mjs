@@ -212,6 +212,7 @@ ok(html.includes('state.viewMode=e.target.value'), 'the chosen view persists');
 
 // 28. Unpinned pin stays visible in dark mode (found 2026-12-03)
 ok(html.includes('fill="currentColor"'), 'the pin is a themed SVG, colored like the edit button');
+ok(html.includes('rotate(-45 12 12)'), 'the pin is a tilted pushpin, not a map pin');
 ok(cssText.includes('.icon-btn.pin.on { color:var(--accent); }'), 'a pinned task shows the pin in the accent color');
 ok(!cssText.includes('.icon-btn.pin { opacity:.35'), 'the faint grayscale emoji treatment is gone');
 
