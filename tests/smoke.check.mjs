@@ -209,5 +209,9 @@ ok(html.includes("vm==='upcoming'"), 'Upcoming view covers the next 7 days');
 ok(html.includes('group-head'), 'Upcoming groups tasks under date headers');
 ok(html.includes('state.viewMode=e.target.value'), 'the chosen view persists');
 
+
+// 28. Unpinned pin stays visible in dark mode (found 2026-12-03)
+ok(cssText.includes('body.dark .icon-btn.pin'), 'dark theme lifts the unpinned pin out of the navy');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
