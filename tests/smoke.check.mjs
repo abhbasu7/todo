@@ -192,5 +192,26 @@ ok(html.indexOf("detail.classList.toggle('meta-collapsed'") > html.indexOf("cons
 // 25. Dark mode declares its color scheme (REQ-13 follow-up, found 2026-12-02)
 ok(cssText.includes('body.dark { color-scheme:dark;'), 'dark theme declares color-scheme so native dropdown arrows render light');
 
+
+// 26. Projects, phase 1 of V3 (REQ-17 / DES-17)
+ok(html.includes('id="projectSel"'), 'list pane has the project switcher');
+ok(html.includes("t.projectId=t.projectId||null"), 'tasks carry a projectId, default Inbox');
+ok(html.includes("scNow==='inbox'?!t.projectId:t.projectId===scNow"), 'the list filters by the selected project');
+ok(html.includes('id="projSel"'), 'detail pane can move a task between projects');
+ok(html.includes('Its tasks move to Inbox'), 'deleting a project rehomes its tasks to Inbox');
+ok(html.includes('state.projects.push(p)'), 'new projects can be created');
+
+
+// 27. Views: Today + Upcoming (REQ-18 / DES-18, V3 phase 2)
+ok(html.includes('id="viewSel"'), 'a View selector sits beside Sort');
+ok(html.includes("vm==='today'"), 'Today view shows overdue + due-today, active only');
+ok(html.includes("vm==='upcoming'"), 'Upcoming view covers the next 7 days');
+ok(html.includes('group-head'), 'Upcoming groups tasks under date headers');
+ok(html.includes('state.viewMode=e.target.value'), 'the chosen view persists');
+
+
+// 28. Unpinned pin stays visible in dark mode (found 2026-12-03)
+ok(cssText.includes('body.dark .icon-btn.pin'), 'dark theme lifts the unpinned pin out of the navy');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
