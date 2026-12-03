@@ -134,7 +134,7 @@ ok(!/\.panel:hover::-webkit-scrollbar-thumb/.test(cssText), 'no hover geometry c
 ok(html.includes('t.pinned=!!t.pinned'), 'normalize defaults pinned to false');
 ok(html.includes('pinRank'), 'render sorts pinned tasks first');
 ok(html.includes('icon-btn pin'), 'each task row has a pin button');
-ok(/\.icon-btn\.pin\.on\s*{[^}]*opacity:\s*1/.test(cssText), 'pinned state is visually distinct');
+ok(/\.icon-btn\.pin\.on\s*{[^}]*color:\s*var\(--accent\)/.test(cssText), 'pinned state is visually distinct');
 ok(html.includes("t.pinned=!t.pinned"), 'pin button toggles and saves');
 
 
@@ -211,7 +211,9 @@ ok(html.includes('state.viewMode=e.target.value'), 'the chosen view persists');
 
 
 // 28. Unpinned pin stays visible in dark mode (found 2026-12-03)
-ok(cssText.includes('body.dark .icon-btn.pin'), 'dark theme lifts the unpinned pin out of the navy');
+ok(html.includes('fill="currentColor"'), 'the pin is a themed SVG, colored like the edit button');
+ok(cssText.includes('.icon-btn.pin.on { color:var(--accent); }'), 'a pinned task shows the pin in the accent color');
+ok(!cssText.includes('.icon-btn.pin { opacity:.35'), 'the faint grayscale emoji treatment is gone');
 
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
