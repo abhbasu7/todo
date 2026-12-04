@@ -65,7 +65,7 @@ ok(varOf(rootBlock, '--accent') === '#b45309', 'light --accent is amber #b45309'
 ok(varOf(darkBlock, '--bg') === '#03061a', 'dark --bg is navy++ #03061a');
 ok(varOf(darkBlock, '--accent') === '#4f8ff7', 'dark --accent is bright azure #4f8ff7');
 ok(/\.add-row button\s*{[^}]*background:\s*var\(--accent\)/.test(html), 'Add button uses var(--accent)');
-ok(/\.task\.selected\s*{[^}]*var\(--accent\)/.test(html), 'selected task ring uses var(--accent)');
+ok(!/\.task\.selected\s*{/.test(html), 'selected row carries no highlight styling (removed at Abhi request)');
 
 
 // 8. Sticky action bar (REQ-3 / DES-3, experiment)
@@ -98,7 +98,7 @@ ok(html.includes('class="flip-x">✎'), 'hint pencil glyph is flipped too');
 // 11. Wunderlist-flavor compact flat rows + round checkbox (REQ-6 / DES-6, experiment)
 ok(/border-bottom:\s*1px solid var\(--border\)/.test(ruleOf('.task')), 'task rows use a hairline divider, not a card border');
 ok(/border-bottom:\s*1px solid var\(--border\)/.test(ruleOf('.sub')), 'subtask rows use a hairline divider, not a card border');
-ok(/\.task\.selected\s*{[^}]*box-shadow:\s*inset 3px 0 0 var\(--accent\)/.test(cssText), 'selected task uses a left accent bar');
+ok(!cssText.includes('inset 3px 0 0 var(--accent)'), 'no left accent bar on the selected row');
 ok(/input\[type="checkbox"\]\s*{[^}]*appearance:\s*none[^}]*border-radius:\s*50%/.test(cssText), 'checkbox is custom-styled round');
 ok(/input\[type="checkbox"\]:checked::after\s*{[^}]*clip-path/.test(cssText), 'checked checkbox draws a check mark');
 
@@ -134,7 +134,7 @@ ok(!/\.panel:hover::-webkit-scrollbar-thumb/.test(cssText), 'no hover geometry c
 ok(html.includes('t.pinned=!!t.pinned'), 'normalize defaults pinned to false');
 ok(html.includes('pinRank'), 'render sorts pinned tasks first');
 ok(html.includes('icon-btn pin'), 'each task row has a pin button');
-ok(/\.icon-btn\.pin\.on\s*{[^}]*color:\s*var\(--accent\)/.test(cssText), 'pinned state is visually distinct');
+ok(/\.icon-btn\.pin\.on\s*{[^}]*opacity:\s*1/.test(cssText), 'pinned state is visually distinct');
 ok(html.includes("t.pinned=!t.pinned"), 'pin button toggles and saves');
 
 
@@ -210,15 +210,12 @@ ok(html.includes('group-head'), 'Upcoming groups tasks under date headers');
 ok(html.includes('state.viewMode=e.target.value'), 'the chosen view persists');
 
 
-// 28. Unpinned pin stays visible in dark mode (found 2026-12-03)
-ok(html.includes('fill="currentColor"'), 'the pin is a themed SVG, colored like the edit button');
-ok(html.includes('rotate(-45 12 12)'), 'the pin is a tilted pushpin, not a map pin');
-ok(html.includes('data-pinstyle="2"'), 'a second pushpin style is offered for comparison');
-ok(html.includes('M12 19.5'), 'style 2 is a straight top-down pushpin');
-ok(html.includes('data-pinstyle="3"'), 'a third, simpler round-head pushpin is offered');
-ok(cssText.includes('@media (hover:hover) and (pointer:fine) { .icon-btn.pin:hover'), 'pin hover is gated to real-hover devices so iOS taps are not swallowed');
-ok(cssText.includes('.icon-btn.pin.on { color:var(--accent); }'), 'a pinned task shows the pin in the accent color');
-ok(!cssText.includes('.icon-btn.pin { opacity:.35'), 'the faint grayscale emoji treatment is gone');
+// 28. Pin icon reverted to production; selected-row highlight removed (Abhi, 2026-12-03)
+ok(html.includes('>📌</button>'), 'the pin is the production emoji pin');
+ok(cssText.includes('.icon-btn.pin { opacity:.35; filter:grayscale(1); }'), 'unpinned pin uses the production faint treatment');
+ok(cssText.includes('body.dark .icon-btn.pin { opacity:.65; filter:grayscale(.35); }'), 'dark mode keeps the production pin lift');
+ok(!html.includes('PIN_SVGS') && !html.includes('pin-opt'), 'the SVG pin experiment and its picker are gone');
+ok(!/\.task\.selected\s*{/.test(cssText), 'no selected-row highlight rule remains');
 
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);

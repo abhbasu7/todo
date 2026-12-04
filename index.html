@@ -56,7 +56,6 @@
   .filters button.active { background:var(--accent); color:var(--accent-text); }
   select { height:2.5rem; padding:0 .5rem; border-radius:.5rem; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:1rem; }
   .task { display:flex; align-items:center; gap:.5rem; padding:.5rem .75rem; border:0; border-bottom:1px solid var(--border); border-radius:0; margin-bottom:0; cursor:pointer; background:transparent; }
-  .task.selected { background:var(--hover); box-shadow:inset 3px 0 0 var(--accent); }
   .task.done .title, .sub.done .title { text-decoration:line-through; color:var(--muted); }
   .title { flex:1; font-size:.875rem; word-break:break-word; }
   .meta { font-size:.6875rem; color:var(--muted); white-space:nowrap; }
@@ -64,7 +63,10 @@
   .due { background:var(--hover); color:var(--muted); } .due.today { background:var(--chip-today-bg); color:var(--chip-today-text); } .due.overdue { background:var(--chip-over-bg); color:var(--chip-over-text); }
   .prio { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
   .prio.high { background:#dc2626; } .prio.med { background:#f59e0b; } .prio.low { background:var(--muted); }
-  .icon-btn.pin { color:var(--muted); } .pin-opt { border:1px solid var(--border); background:var(--panel); color:var(--muted); border-radius:999px; padding:.0625rem .5rem; cursor:pointer; font-size:.6875rem; } .pin-opt.active { background:var(--accent); color:var(--accent-text); border-color:var(--accent); } .icon-btn.pin.on { color:var(--accent); } @media (hover:hover) and (pointer:fine) { .icon-btn.pin:hover { color:var(--text); } } .icon-btn.pin svg { display:block; }
+  .icon-btn.pin { opacity:.35; filter:grayscale(1); }
+  .icon-btn.pin.on { opacity:1; filter:none; }
+  body.dark .icon-btn.pin { opacity:.65; filter:grayscale(.35); }
+  .icon-btn.pin:hover { opacity:1; filter:none; }
   .icon-btn { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.875rem; min-width:2rem; min-height:2rem; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
   .icon-btn.edit { transform:scaleX(-1); } .flip-x { display:inline-block; transform:scaleX(-1); }
   .icon-btn:hover { color:var(--text); } .icon-btn.del:hover { color:var(--danger-text); }
@@ -154,7 +156,7 @@
     </div>
     <button id="controlsToggle" class="controls-toggle" title="Show or hide the add, search and filter controls">⌃</button>
     <div id="taskList"></div>
-    <div class="hint">Double-tap / double-click a title, or tap <span class="flip-x">✎</span>, to edit it. Drag ☰ to reorder. Pin icon: <button class="pin-opt" data-pinstyle="1">1</button> <button class="pin-opt" data-pinstyle="2">2</button> <button class="pin-opt" data-pinstyle="3">3</button></div>
+    <div class="hint">Double-tap / double-click a title, or tap <span class="flip-x">✎</span>, to edit it. Drag ☰ to reorder.</div>
   </section>
   <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize task list" tabindex="0" title="Drag to resize • Double-click to reset"></div>
   <section class="panel right" id="detailPanel">
@@ -180,12 +182,6 @@ function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
 function selected(){ return state.tasks.find(t=>t.id===selectedId)||null; }
-const PIN_SVGS={
-  '1':'<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="9.6" y="3.5" width="4.8" height="9" rx="2.2"/><rect x="6.6" y="11.6" width="10.8" height="2.8" rx="1.4"/><path d="M12 21.2 9.1 14.4h5.8z"/></g></svg>',
-  '2':'<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><rect x="5" y="4.5" width="14" height="4.6" rx="2.3"/><rect x="7.5" y="9.7" width="9" height="2.2" rx="1.1"/><path d="M12 19.5 10 11.9h4z"/></svg>',
-  '3':'<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4.6"/><path d="M12 21.5 9.4 11.6h5.2z"/></svg>'
-};
-function pinSvg(){ return PIN_SVGS[state.pinStyle||'1']||PIN_SVGS['1']; }
 function projectName(id){ const p=(state.projects||[]).find(p=>p.id===id); return p?p.name:'Inbox'; }
 function projectScope(){ return state.projectScope||'all'; }
 function todayStr(){ const d=new Date(); return d.toISOString().slice(0,10); }
@@ -282,7 +278,6 @@ function render(){
   const vm=state.viewMode||'list';
   document.querySelector('.left').dataset.vm=vm;
   document.getElementById('viewSel').value=vm;
-  document.querySelectorAll('.pin-opt').forEach(b=>b.classList.toggle('active',(state.pinStyle||'1')===b.dataset.pinstyle));
   const inWindow=t=>{
     if(vm==='today') return !t.done && !!t.due && t.due<=todayStr();
     if(vm==='upcoming'){ const end=new Date(); end.setDate(end.getDate()+7); return !t.done && !!t.due && t.due>todayStr() && t.due<=end.toISOString().slice(0,10); }
@@ -321,7 +316,7 @@ function render(){
       ${t.due?`<span class="badge ${dueClass(t)}">${dueLabel(t)}</span>`:''}
       ${t.subtasks.length?`<span class="meta">${doneSubs}/${t.subtasks.length}</span>`:''}
       ${(scNow==='all'&&t.projectId)?`<span class="meta">📁 ${esc(projectName(t.projectId))}</span>`:''}
-      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}">${pinSvg()}</button>
+      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}">📌</button>
       <button class="icon-btn edit" title="Edit">✎</button>
       <button class="icon-btn del" title="Delete">×</button>`;
     const titleSpan=el.querySelector('.title');
@@ -454,7 +449,6 @@ taskInput.addEventListener('keydown',e=>{ if(e.key==='Enter') submitTask(); });
 document.getElementById('searchInput').addEventListener('input',e=>{ query=e.target.value.trim().toLowerCase(); render(); });
 document.getElementById('sortSel').addEventListener('change',e=>{ sortMode=e.target.value; render(); });
 document.getElementById('viewSel').addEventListener('change',e=>{ state.viewMode=e.target.value; save(); render(); });
-document.querySelectorAll('.pin-opt').forEach(b=>b.addEventListener('click',()=>{ state.pinStyle=b.dataset.pinstyle; save(); render(); }));
 document.getElementById('projectSel').addEventListener('change',e=>{ state.projectScope=e.target.value; save(); render(); });
 document.getElementById('addProjectBtn').addEventListener('click',()=>{
   const name=(prompt('Project name')||'').trim(); if(!name) return;
