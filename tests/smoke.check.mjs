@@ -217,5 +217,10 @@ ok(cssText.includes('body.dark .icon-btn.pin { opacity:.65; filter:grayscale(.35
 ok(!html.includes('PIN_SVGS') && !html.includes('pin-opt'), 'the SVG pin experiment and its picker are gone');
 ok(!/\.task\.selected\s*{/.test(cssText), 'no selected-row highlight rule remains');
 
+// 29. Prominent back bar on small screens (REQ-19)
+ok(html.includes('stroke-width="3.2"'), 'the back arrow is a thick-stroked SVG, not the skinny glyph');
+ok(!html.includes('>← Back to tasks<'), 'the plain-text back button is gone');
+ok(cssText.includes('.back { display:flex; align-items:center; gap:.5rem; width:100%; min-height:2.75rem'), 'on small screens the back control is a full-width bar above the title');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);

@@ -108,7 +108,7 @@
     header { padding:.75rem; padding-top:calc(.75rem + env(safe-area-inset-top)); gap:.5rem; } header h1 { font-size:1.25rem; } header button { padding:.375rem .625rem; font-size:.8125rem; }
     .layout { flex-direction:column; } .left,.right { width:100%; max-width:none; border-right:0; } .splitter { display:none; } .left { width:100% !important; max-width:none !important; }
     .right { display:none; } body.show-detail .left { display:none; }
-    body.show-detail .right { display:block; flex:1; } .back { display:block; }
+    body.show-detail .right { display:block; flex:1; } .back { display:flex; align-items:center; gap:.5rem; width:100%; min-height:2.75rem; padding:.625rem .875rem; font-size:1.0625rem; font-weight:700; background:var(--panel); border:1px solid var(--border); border-radius:.625rem; margin-bottom:1rem; }
   }
 </style>
 </head>
@@ -160,7 +160,7 @@
   </section>
   <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize task list" tabindex="0" title="Drag to resize • Double-click to reset"></div>
   <section class="panel right" id="detailPanel">
-    <button class="back" id="backBtn">← Back to tasks</button>
+    <button class="back" id="backBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6l-6 6 6 6"/></svg> Back to tasks</button>
     <div id="detailContent"></div>
   </section>
 </div>
