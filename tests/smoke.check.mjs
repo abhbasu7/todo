@@ -214,6 +214,7 @@ ok(html.includes('state.viewMode=e.target.value'), 'the chosen view persists');
 ok(html.includes('>📌</button>'), 'the pin is the production emoji pin');
 ok(cssText.includes('.icon-btn.pin { opacity:.35; filter:grayscale(1); }'), 'unpinned pin uses the production faint treatment');
 ok(cssText.includes('body.dark .icon-btn.pin { opacity:.65; filter:grayscale(.35); }'), 'dark mode keeps the production pin lift');
+ok(cssText.includes('body.dark .icon-btn.pin.on { opacity:1; filter:none; }'), 'dark mode pinned pin is fully bright (the dark rule must not outrank .on)');
 ok(!html.includes('PIN_SVGS') && !html.includes('pin-opt'), 'the SVG pin experiment and its picker are gone');
 ok(!/\.task\.selected\s*{/.test(cssText), 'no selected-row highlight rule remains');
 
