@@ -223,5 +223,11 @@ ok(html.includes('stroke-width="3.2"'), 'the back arrow is a thick-stroked SVG, 
 ok(!html.includes('>← Back to tasks<'), 'the plain-text back button is gone');
 ok(cssText.includes('.back { display:flex; align-items:center; gap:.5rem; width:100%; min-height:2.75rem'), 'on small screens the back control is a full-width bar above the title');
 
+// 30. Pinned-group ordering (REQ-20): pin order by default, drag sets it
+ok(html.includes('t.pinSeq=t.pinSeq||0'), 'normalize backfills pinSeq');
+ok(html.includes('(b.pinSeq||0)-(a.pinSeq||0)'), 'the pinned group renders by pinSeq, newest pin first');
+ok(html.includes('x.pinSeq=grp.length-i'), 'a drag inside the pinned group rewrites pinSeq to the dragged order');
+ok(html.includes('t.pinSeq=Math.max(0,...state.tasks.map(x=>x.pinSeq||0))+1'), 'pinning assigns the next pinSeq');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
