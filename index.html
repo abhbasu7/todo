@@ -174,11 +174,13 @@ function load(){
   try{
     let raw=localStorage.getItem(KEY);
     if(!raw){ const old=localStorage.getItem(OLD_KEY); if(old){ raw=old; } } // migrate v1
-    if(raw){ const p=JSON.parse(raw); if(p&&Array.isArray(p.tasks)){ p.tasks.forEach(normalize); p.projects=Array.isArray(p.projects)?p.projects:[]; return p; } }
+    if(raw){ const p=JSON.parse(raw); if(p&&Array.isArray(p.tasks)){ p.tasks.forEach(normalize); p.projects=Array.isArray(p.projects)?p.projects:[];
+        if(p.tasks.some(t=>t.pinned && !t.pinSeq)){ const rk=t=>t.done?1:0, wt={high:0,med:1,low:2}; const pins=p.tasks.filter(t=>t.pinned).sort((a,b)=>rk(a)-rk(b) || wt[a.priority]-wt[b.priority]); pins.forEach((t,i)=>{ t.pinSeq=pins.length-i; }); }
+        return p; } }
   }catch(e){}
   return {tasks:[], dark:false, projects:[]};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.pinSeq=t.pinSeq||0; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
@@ -294,7 +296,7 @@ function render(){
   const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
     : sortMode==='prio' ? w[a.priority]-w[b.priority]
     : sortMode==='new' ? b.createdAt-a.createdAt : w[a.priority]-w[b.priority];
-  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || (vm==='list' ? sortKey(a,b) : (a.due||'9999').localeCompare(b.due||'9999') || w[a.priority]-w[b.priority]));
+  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || (a.pinned&&b.pinned ? (b.pinSeq||0)-(a.pinSeq||0) || state.tasks.indexOf(a)-state.tasks.indexOf(b) : 0) || (vm==='list' ? sortKey(a,b) : (a.due||'9999').localeCompare(b.due||'9999') || w[a.priority]-w[b.priority]));
   list.innerHTML=visible.length?'':`<div class="empty">${vm==='today'?'Nothing due today.':vm==='upcoming'?'Nothing due in the next 7 days.':state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   let lastDue=null;
   visible.forEach(t=>{
@@ -327,7 +329,7 @@ function render(){
     el.querySelector('input').addEventListener('click',e=>e.stopPropagation());
     el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; save(); animateFlip=true; render(); });
     el.querySelector('.del').addEventListener('click',e=>{ e.stopPropagation(); deleteTask(t.id); });
-    el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); t.pinned=!t.pinned; save(); render(); });
+    el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); t.pinned=!t.pinned; if(t.pinned){ t.pinSeq=Math.max(0,...state.tasks.map(x=>x.pinSeq||0))+1; } else { t.pinSeq=0; } save(); render(); });
     el.addEventListener('click',()=>{ selectedId=t.id; document.body.classList.add('show-detail'); render(); });
     // drag reorder (manual sort only)
     el.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',t.id); });
@@ -338,7 +340,16 @@ function render(){
       const fromId=e.dataTransfer.getData('text/plain');
       const from=state.tasks.findIndex(x=>x.id===fromId), to=state.tasks.findIndex(x=>x.id===t.id);
       if(from<0||to<0||from===to) return;
-      const [moved]=state.tasks.splice(from,1); state.tasks.splice(to,0,moved); save(); render();
+      const dragged=state.tasks[from];
+      if(dragged.pinned && t.pinned && pinRank(dragged)===pinRank(t)){
+        const grp=state.tasks.filter(x=>x.pinned && pinRank(x)===pinRank(t)).sort((a,b)=>(b.pinSeq||0)-(a.pinSeq||0) || state.tasks.indexOf(a)-state.tasks.indexOf(b));
+        const gi=grp.findIndex(x=>x.id===fromId), gt=grp.findIndex(x=>x.id===t.id);
+        const [mv]=grp.splice(gi,1); grp.splice(gt,0,mv);
+        grp.forEach((x,i)=>{ x.pinSeq=grp.length-i; });
+      } else {
+        const [moved]=state.tasks.splice(from,1); state.tasks.splice(to,0,moved);
+      }
+      save(); render();
     });
     list.appendChild(el);
   });
@@ -436,6 +447,7 @@ function render(){
   input.addEventListener('keydown',e=>{ if(e.key==='Enter') addSub(); });
   detail.querySelector('#dupBtn').addEventListener('click',()=>{
     const copy=JSON.parse(JSON.stringify(t)); copy.id=uid(); copy.title=t.title+' (copy)'; copy.done=false;
+    if(copy.pinned){ copy.pinSeq=Math.max(0,...state.tasks.map(x=>x.pinSeq||0))+1; }
     copy.subtasks.forEach(s=>{ s.id=uid(); s.done=false; });
     state.tasks.splice(state.tasks.findIndex(x=>x.id===t.id)+1,0,copy); selectedId=copy.id; save(); render();
   });
