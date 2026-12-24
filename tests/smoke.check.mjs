@@ -223,5 +223,14 @@ ok(html.includes('stroke-width="3.2"'), 'the back arrow is a thick-stroked SVG, 
 ok(!html.includes('>← Back to tasks<'), 'the plain-text back button is gone');
 ok(cssText.includes('.back { display:flex; align-items:center; gap:.5rem; width:100%; min-height:2.75rem'), 'on small screens the back control is a full-width bar above the title');
 
+
+// 30. Disclaimer gate: 18+ / educational-homelab liability (2026-12-24)
+ok(html.includes('id="disclaimerGate"'), 'disclaimer gate overlay exists');
+ok(html.includes('Before you enter'), 'disclaimer gate heading is present');
+ok(html.includes("OK \u2014 I'm 18 or older, enter"), 'disclaimer gate button is present');
+ok(html.includes('todo_disclaimer_ok'), 'disclaimer acceptance is remembered in localStorage');
+ok(html.includes('personal homelab project, built for educational and experimental purposes only'), 'disclaimer body text is present');
+ok(html.includes('You use it entirely at your own risk.'), 'disclaimer risk text is present');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
