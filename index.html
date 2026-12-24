@@ -68,6 +68,10 @@
   body.dark .icon-btn.pin { opacity:.65; filter:grayscale(.35); }
   body.dark .icon-btn.pin.on { opacity:1; filter:none; }
   .icon-btn.pin:hover { opacity:1; filter:none; }
+  .icon-btn.urgent-btn { color:#dc2626; font-weight:800; font-size:1rem; opacity:.45; }
+  .icon-btn.urgent-btn.on { opacity:1; background:#dc2626; color:#fff; border-radius:.25rem; }
+  .icon-btn.urgent-btn:hover { opacity:1; }
+  .task.urgent .title { color:#dc2626; font-weight:800; font-size:1.35em; }
   .icon-btn { background:none; border:0; color:var(--muted); cursor:pointer; font-size:.875rem; min-width:2rem; min-height:2rem; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
   .icon-btn.edit { transform:scaleX(-1); } .flip-x { display:inline-block; transform:scaleX(-1); }
   .icon-btn:hover { color:var(--text); } .icon-btn.del:hover { color:var(--danger-text); }
@@ -201,7 +205,7 @@ function load(){
   }catch(e){}
   return {tasks:[], dark:false, projects:[]};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.urgent=!!t.urgent; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
@@ -330,7 +334,7 @@ function render(){
     }
   const doneSubs=t.subtasks.filter(s=>s.done).length;
     const el=document.createElement('div');
-    el.className='task'+(t.done?' done':'')+(t.id===selectedId?' selected':'');
+    el.className='task'+(t.done?' done':'')+(t.urgent?' urgent':'')+(t.id===selectedId?' selected':'');
     el.dataset.id=t.id;
     el.draggable = sortMode==='manual';
     el.innerHTML=`<span class="drag" title="Drag to reorder">☰</span>
@@ -340,6 +344,7 @@ function render(){
       ${t.due?`<span class="badge ${dueClass(t)}">${dueLabel(t)}</span>`:''}
       ${t.subtasks.length?`<span class="meta">${doneSubs}/${t.subtasks.length}</span>`:''}
       ${(scNow==='all'&&t.projectId)?`<span class="meta">📁 ${esc(projectName(t.projectId))}</span>`:''}
+      <button class="icon-btn urgent-btn${t.urgent?' on':''}" title="${t.urgent?'Remove urgent highlight':'Mark urgent'}">!</button>
       <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}">📌</button>
       <button class="icon-btn edit" title="Edit">✎</button>
       <button class="icon-btn del" title="Delete">×</button>`;
@@ -351,6 +356,7 @@ function render(){
     el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; save(); animateFlip=true; render(); });
     el.querySelector('.del').addEventListener('click',e=>{ e.stopPropagation(); deleteTask(t.id); });
     el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); t.pinned=!t.pinned; save(); render(); });
+    el.querySelector('.urgent-btn').addEventListener('click',e=>{ e.stopPropagation(); t.urgent=!t.urgent; save(); render(); });
     el.addEventListener('click',()=>{ selectedId=t.id; document.body.classList.add('show-detail'); render(); });
     // drag reorder (manual sort only)
     el.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',t.id); });

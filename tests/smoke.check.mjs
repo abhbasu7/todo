@@ -232,5 +232,15 @@ ok(html.includes('todo_disclaimer_ok'), 'disclaimer acceptance is remembered in 
 ok(html.includes('personal homelab project, built for educational and experimental purposes only'), 'disclaimer body text is present');
 ok(html.includes('You use it entirely at your own risk.'), 'disclaimer risk text is present');
 
+
+// 31. Urgent highlight (REQ-21): red ! button left of the pin
+ok(html.includes('t.urgent=!!t.urgent'), 'normalize backfills the urgent flag so it persists in saved state');
+ok(html.includes('<button class="icon-btn urgent-btn'), 'each row renders an urgent button');
+ok(html.indexOf('<button class="icon-btn urgent-btn') < html.indexOf('<button class="icon-btn pin'), 'the urgent button sits immediately left of the pin button');
+ok(cssText.includes('.icon-btn.urgent-btn { color:#dc2626; font-weight:800; font-size:1rem; opacity:.45; }'), 'the urgent button is red and faint until set');
+ok(cssText.includes('.icon-btn.urgent-btn.on { opacity:1; background:#dc2626; color:#fff;'), 'a set urgent button flips to a filled-red active state');
+ok(cssText.includes('.task.urgent .title { color:#dc2626; font-weight:800; font-size:1.35em; }'), 'an urgent task title is bold red at 1.35x');
+ok(html.includes("t.urgent=!t.urgent; save(); render();"), 'toggling urgent saves and re-renders');
+
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);
