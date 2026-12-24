@@ -92,6 +92,12 @@
   .ghost { background:var(--panel); border:1px solid var(--border); color:var(--text); padding:.75rem 1rem; border-radius:.5rem; cursor:pointer; font-size:.875rem; font-weight:600; }
   .action-bar { position:sticky; bottom:-1rem; margin:1rem 0 -1rem; padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background:var(--panel2); border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
   .back { display:none; margin-bottom:.75rem; background:none; border:0; cursor:pointer; font-size:1rem; color:var(--text); font-weight:600; }
+  .disclaimer-gate { position:fixed; inset:0; z-index:9999; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:1rem; overflow-y:auto; }
+  .disclaimer-gate[hidden] { display:none; }
+  .disclaimer-card { background:var(--panel); border:1px solid var(--border); border-radius:.75rem; padding:1.5rem; max-width:32rem; width:100%; }
+  .disclaimer-card h2 { font-size:1.25rem; margin-bottom:.75rem; }
+  .disclaimer-card p { font-size:1rem; line-height:1.6; margin-bottom:1.25rem; }
+  .disclaimer-card button { width:100%; min-height:2.75rem; padding:.75rem 1rem; background:var(--accent); color:var(--accent-text); border:1px solid var(--border); border-radius:.5rem; cursor:pointer; font-weight:600; font-size:1rem; }
   .install-tip { display:none; background:var(--chip-today-bg); color:var(--chip-today-text); padding:.75rem 1rem; font-size:.875rem; line-height:1.5; }
   /* Highlight the row when any of its controls has focus. */
   .task:focus-within, .sub:focus-within { background:var(--hover); outline:2px solid var(--focus); outline-offset:-2px; }
@@ -114,6 +120,23 @@
 </style>
 </head>
 <body>
+<div class="disclaimer-gate" id="disclaimerGate" role="dialog" aria-modal="true" aria-labelledby="disclaimerHeading">
+  <div class="disclaimer-card">
+    <h2 id="disclaimerHeading">Before you enter</h2>
+    <p>This is a personal homelab project, built for educational and experimental purposes only. It is intended for adults aged 18 and over — if you are under 18, please do not use it. The app is provided 'as is', with no warranties of any kind. The creators accept no liability for how you use it, for any content you create, enter, or store in it, or for any loss or damage arising from its use. You use it entirely at your own risk.</p>
+    <button id="disclaimerOk" type="button">OK — I'm 18 or older, enter</button>
+  </div>
+</div>
+<script>
+(function(){
+  var gate=document.getElementById('disclaimerGate');
+  try{ if(localStorage.getItem('todo_disclaimer_ok')==='1'){ gate.hidden=true; return; } }catch(e){}
+  document.getElementById('disclaimerOk').addEventListener('click',function(){
+    try{ localStorage.setItem('todo_disclaimer_ok','1'); }catch(e){}
+    gate.hidden=true;
+  });
+})();
+</script>
 <div class="install-tip" id="installTip">📲 To install on iPhone: tap <b>Share</b> → <b>Add to Home Screen</b> → open it from the icon. It'll run full-screen and work offline.</div>
 <header>
   <h1>✓ Todo <span style="font-size:11px;opacity:.6">v2</span></h1>
