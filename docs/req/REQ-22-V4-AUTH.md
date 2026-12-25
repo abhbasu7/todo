@@ -1,29 +1,29 @@
 # REQ-22 — V4: accounts and server-side storage
 
-Requested by Abhi 2026-12-24: a new generation of the app with
-sign-in and todos stored server-side, so the list follows the
-user across devices instead of living in one browser's
-localStorage. Every decision below is Abhi's, made in chat
-2026-12-24. Design: DES-22.
+This requirement defines a new generation of the application
+with sign-in and server-side storage of todos, enabling the
+list to follow the user across devices instead of residing in
+a single browser's localStorage. The decisions recorded below
+were approved on 2026-12-24. Design: DES-22.
 
 ## What V4 is
 
 - A separate, account-required app at a new URL (proposed:
   todo4.nanoapp.cc — to be confirmed). V3 at todo.nanoapp.cc
-  stays exactly as it is, the local-only version; nothing in
+  remains unchanged as the local-only version; nothing in
   this REQ changes V3.
 - Backend: FastAPI + Postgres, self-hosted on the EliteDesk,
-  living in this repo under server/, deployed as its own
-  service with its own deploy target.
-- The audience is anyone Abhi invites.
+  located in this repository under server/, deployed as a
+  separate service with a separate deploy target.
+- Access is limited to users invited by the administrator.
 
 ## Requirement
 
-Auth — OAuth only, no passwords ever
+Authentication — OAuth only; passwords are not used
 
-- Sign-in with Google and GitHub at launch. There is no
-  password anywhere in the system: no password column, no
-  password storage, no reset flow.
+- Sign-in is provided by Google and GitHub at launch.
+  Passwords are not used anywhere in the system: there is no
+  password column, password storage, or password reset flow.
 - Google is OIDC: authorization-code flow with PKCE, state and
   nonce, and the ID token verified server-side. GitHub is
   OAuth 2.0; the account email is the verified primary email
@@ -33,7 +33,7 @@ Auth — OAuth only, no passwords ever
   user links to that user's account instead of creating a
   duplicate.
 - Signup is allowlist-only: the verified email must be on the
-  allowlist before an account is created. The admin (Abhi)
+  allowlist before an account is created. The administrator
   manages the list.
 
 Sessions
@@ -43,18 +43,21 @@ Sessions
   Cookie is httpOnly, Secure, SameSite=Lax.
 - 30-day lifetime, max ~10 live sessions per user (oldest
   evicted), each revocable from a settings view. Logout
-  revokes the session server-side, not just in the browser.
+  revokes the session server-side rather than only clearing
+  it in the browser.
 
 Data
 
-- Multi-user from day one: every data row carries a user_id,
+- Multi-user support is included from the initial release:
+  every data row carries a user_id,
   every query is scoped by it, and users carry a role
-  (admin/member) with Abhi as admin.
+  ('admin' | 'member'); the initial user is assigned the
+  'admin' role.
 - Tasks, subtasks, projects and UI settings live in Postgres
   with the same fields and behavior as V3 — priority
   (high/med/low), pin and pin order, urgent, due date,
-  projects, views — plus soft delete (Trash) so undo/restore
-  works.
+  projects, views — plus soft delete (Trash) to support undo
+  and restore operations.
 - Migration is file-based: export the JSON backup from V3,
   import it into V4. The two apps are on different origins, so
   V4 never touches V3's localStorage. Import validates the
@@ -70,19 +73,22 @@ Limits and security (part of the requirement, not extras)
 - The DES-22 security checklist is build-time and verified
   before launch: OAuth hygiene, CSRF on all mutations, strict
   CSP, parameterized queries only, secrets in a systemd
-  environment file outside the repo, an audit log of auth
-  events only (todo content is never logged), pip-audit in
-  CI, and daily Postgres backups copied off the box with a
-  tested restore.
-- The 18+ disclaimer gate stays in front of V4, ahead of the
-  login screen.
+  environment file outside the repository, an audit log of
+  authentication events only (todo content is never logged),
+  pip-audit in CI, and daily Postgres backups copied to an
+  off-host location with a tested restore.
+- The 18+ disclaimer gate is presented before access to V4
+  and ahead of the login screen.
 
 ## Acceptance
 
-- DES-22 is the build checklist. Each phase ships the usual
-  way — branch, PR, preview, Abhi's word — and the security
-  checklist is verified item by item before V4 is called
-  live. No phase merges on green CI alone.
-- Open inputs (do not block the spec, do block the build):
-  the allowlist emails, the Google/GitHub OAuth client
-  credentials, and confirmation of the final URL. See DES-22.
+- DES-22 is the build checklist. Each phase follows the
+  established release process — branch, pull request, preview,
+  and administrator approval — and the security checklist is
+  verified item by item before V4 is designated live. No phase
+  is merged solely on the basis of successful CI.
+- Open inputs (these items do not block the specification but
+  do block the build): the allowlist entries, to be provided
+  by the administrator (TBD); the Google/GitHub OAuth client
+  credentials (TBD); and confirmation of the final URL (TBD).
+  See DES-22.
