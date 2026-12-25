@@ -8,8 +8,10 @@ identified explicitly.
 
 ## Layout and deployment shape
 
-- The implementation uses the same repository and adds a
-  new top-level `server/` directory:
+- The application is presented to users under the name
+  TodoWiz; this is the name shown on the OAuth consent
+  screens. The implementation uses the same repository and
+  adds a new top-level `server/` directory:
   - `server/app/` — FastAPI app (main, auth, api, models, db).
   - `server/migrations/` — Alembic migrations.
   - `server/requirements.txt` — pinned deps (fastapi, uvicorn,
@@ -21,7 +23,7 @@ identified explicitly.
 - New systemd user service `todo-v4` on the EliteDesk running
   uvicorn on a local port (proposed 8085; 8082 is V3 prod,
   8084 is the preview slot), and a new Cloudflare Tunnel
-  hostname for the V4 URL (proposed todo4.nanoapp.cc, TBD).
+  hostname for todowiz.nanoapp.cc (confirmed 2026-12-25).
 - Deploy: a separate `deploy-v4` job in the existing Deploy
   workflow syncs `server/` to `~/todo-v4` on the EliteDesk and
   restarts the service. V3's deploy target and service are
@@ -160,8 +162,7 @@ Google (OIDC):
   email_verified must be true.
 - The following redirect URI must be registered without
   modification:
-  https://todo4.nanoapp.cc/auth/google/callback (host TBD
-  with the URL).
+  https://todowiz.nanoapp.cc/auth/google/callback.
 
 GitHub (OAuth 2.0):
 - Authorization-code flow with state (GitHub has no PKCE or
@@ -169,7 +170,7 @@ GitHub (OAuth 2.0):
 - Callback: exchange code, GET /user for the subject id,
   GET /user/emails and take the entry with primary=true and
   verified=true. No such entry = sign-in refused.
-- Redirect URI: https://todo4.nanoapp.cc/auth/github/callback.
+- Redirect URI: https://todowiz.nanoapp.cc/auth/github/callback.
 
 Account resolution (both providers, at callback):
 1. (provider, subject) known → log that user in.
@@ -185,7 +186,7 @@ Account resolution (both providers, at callback):
 ## Sessions
 
 - Token: 32 random bytes (secrets.token_urlsafe), cookie
-  name todo4_session, Path=/, httpOnly, Secure,
+  name todowiz_session, Path=/, httpOnly, Secure,
   SameSite=Lax. Only its SHA-256 hash is stored.
 - Record created at login with created_at, last_seen_at,
   expires_at = created + 30 days. last_seen_at updates at
@@ -336,9 +337,6 @@ distributed limiter.
   URIs specified above. Secret values are stored in the
   systemd EnvironmentFile and must not be stored in the
   repository or transmitted through chat.
-- Final URL — TBD. todo4.nanoapp.cc is proposed but not
-  confirmed. The tunnel hostname, both redirect URIs, and
-  the cookie name depend on the confirmed value.
 
 ## Follow-through
 

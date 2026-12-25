@@ -8,8 +8,9 @@ were approved on 2026-12-24. Design: DES-22.
 
 ## What V4 is
 
-- A separate, account-required app at a new URL (proposed:
-  todo4.nanoapp.cc — to be confirmed). V3 at todo.nanoapp.cc
+- A separate, account-required app, named TodoWiz, at
+  todowiz.nanoapp.cc (URL confirmed 2026-12-25). V3 at
+  todo.nanoapp.cc
   remains unchanged as the local-only version; nothing in
   this REQ changes V3.
 - Backend: FastAPI + Postgres, self-hosted on the EliteDesk,
@@ -22,6 +23,8 @@ were approved on 2026-12-24. Design: DES-22.
 Authentication — OAuth only; passwords are not used
 
 - Sign-in is provided by Google and GitHub at launch.
+  The OAuth consent screens present the application name
+  TodoWiz.
   Passwords are not used anywhere in the system: there is no
   password column, password storage, or password reset flow.
 - Google is OIDC: authorization-code flow with PKCE, state and
@@ -89,6 +92,5 @@ Limits and security (part of the requirement, not extras)
   is merged solely on the basis of successful CI.
 - Open inputs (these items do not block the specification but
   do block the build): the allowlist entries, to be provided
-  by the administrator (TBD); the Google/GitHub OAuth client
-  credentials (TBD); and confirmation of the final URL (TBD).
-  See DES-22.
+  by the administrator (TBD); and the Google/GitHub OAuth
+  client credentials (TBD). See DES-22.
