@@ -90,7 +90,12 @@ Limits and security (part of the requirement, not extras)
   and administrator approval — and the security checklist is
   verified item by item before V4 is designated live. No phase
   is merged solely on the basis of successful CI.
-- Open inputs (these items do not block the specification but
-  do block the build): the allowlist entries, to be provided
-  by the administrator (TBD); and the Google/GitHub OAuth
-  client credentials (TBD). See DES-22.
+- Open input: the Google/GitHub OAuth client credentials
+  (TBD) do not block the specification but do block the
+  build. The allowlist is not an open input: at deployment
+  the initial allowlist is seeded with exactly one entry,
+  the administrator's email address. The address itself is
+  deployment data, recorded in the database and not in
+  this specification. Additional entries are provided
+  later and added by the administrator through the
+  allowlist administration function. See DES-22.

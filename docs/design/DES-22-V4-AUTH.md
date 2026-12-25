@@ -327,10 +327,14 @@ distributed limiter.
 
 ## Open inputs
 
-- Allowlist entries — TBD, to be provided by the
-  administrator. Account creation must not be implemented
-  until the entries are available; the administrator email
-  is used to seed the first allowlist row at deployment.
+- Allowlist seeding — decided. The initial allowlist is
+  seeded with exactly one entry, the administrator's email
+  address, at deployment time. The address itself is
+  deployment data, recorded in the database and not in
+  this specification. The allowlist is not a blocking
+  input for the Phase A build. Additional entries are
+  provided later and added by the administrator through
+  the allowlist administration function (see API surface).
 - OAuth client credentials — TBD. A Google Cloud OAuth
   client and a GitHub OAuth app must be provisioned under
   administrator-controlled accounts, using the exact redirect
