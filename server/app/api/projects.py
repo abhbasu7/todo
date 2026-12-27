@@ -25,6 +25,12 @@ from app.models import Project, Task, User
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
+def _user_id(user):
+    # require_user returns a dict; test fakes may return an
+    # ORM object. Accept both (same pattern as tasks.py).
+    return user["id"] if isinstance(user, dict) else _user_id(user)
+
+
 MAX_PROJECTS_PER_USER = 200
 NAME_MAX = 200
 POSITION_STEP = 1024.0
@@ -75,7 +81,7 @@ def _get_owned(db: Session, user: User, project_id: uuid.UUID):
     return db.scalar(
         select(Project).where(
             Project.id == project_id,
-            Project.user_id == user.id,
+            Project.user_id == _user_id(user),
             Project.deleted_at.is_(None),
         )
     )
@@ -93,7 +99,7 @@ def list_projects(
     rows = db.scalars(
         select(Project)
         .where(
-            Project.user_id == user.id,
+            Project.user_id == _user_id(user),
             Project.deleted_at.is_(None),
         )
         .order_by(Project.position, Project.created_at, Project.id)
@@ -117,7 +123,7 @@ def create_project(
         select(func.count())
         .select_from(Project)
         .where(
-            Project.user_id == user.id,
+            Project.user_id == _user_id(user),
             Project.deleted_at.is_(None),
         )
     )
@@ -129,7 +135,7 @@ def create_project(
     if payload.get("position") is None:
         current_max = db.scalar(
             select(func.max(Project.position)).where(
-                Project.user_id == user.id,
+                Project.user_id == _user_id(user),
                 Project.deleted_at.is_(None),
             )
         )
@@ -139,7 +145,7 @@ def create_project(
         if err is not None:
             return err
 
-    project = Project(user_id=user.id, name=name, position=position)
+    project = Project(user_id=_user_id(user), name=name, position=position)
     db.add(project)
     db.commit()
     db.refresh(project)
@@ -191,7 +197,7 @@ def delete_project(
         update(Task)
         .where(
             Task.project_id == project.id,
-            Task.user_id == user.id,
+            Task.user_id == _user_id(user),
         )
         .values(project_id=None)
     )

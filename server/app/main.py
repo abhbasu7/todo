@@ -6,7 +6,9 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api import projects as projects_api
+from .api import tasks as tasks_api
 from .auth import _schema as auth_schema
+from .auth import github as github_auth
 from .auth import google as google_auth
 from .auth import routes as auth_routes
 from .db import get_engine
@@ -47,7 +49,9 @@ def healthz():
 
 app.include_router(auth_routes.router)
 app.include_router(google_auth.router)
+app.include_router(github_auth.router)
 app.include_router(projects_api.router)
+app.include_router(tasks_api.router)
 
 
 @app.get("/privacy")
