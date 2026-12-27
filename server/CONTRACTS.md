@@ -68,3 +68,16 @@ Per DES-22: users, identities, allowlist, sessions, projects,
 tasks, subtasks, user_settings, audit_log. Conventions:
 uuid PKs default gen_random_uuid(), timestamptz everywhere,
 user_id indexed on every data table, citext emails.
+
+## Pinned during integration (Wave 2–3 rulings)
+
+- Reorder payloads (tasks and subtasks) carry the ordered
+  id list under the key "ids"; extra keys are ignored.
+- A version conflict returns 409 {"error":
+  "version_conflict", "detail": ..., "task": <current row>}.
+- A duplicate-resource create returns 409 with error code
+  "conflict" (e.g. an allowlist email that is already
+  present).
+- PUT /api/settings replaces the stored object (the client
+  sends the full persisted state on every write); this
+  supersedes the "merge" wording in DES-22's API surface.

@@ -5,7 +5,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .api import admin as admin_api
 from .api import projects as projects_api
+from .api import sessions_api as sessions_api
+from .api import settings as settings_api
+from .api import subtasks as subtasks_api
 from .api import tasks as tasks_api
 from .auth import _schema as auth_schema
 from .auth import github as github_auth
@@ -52,6 +56,10 @@ app.include_router(google_auth.router)
 app.include_router(github_auth.router)
 app.include_router(projects_api.router)
 app.include_router(tasks_api.router)
+app.include_router(subtasks_api.router)
+app.include_router(settings_api.router)
+app.include_router(sessions_api.router)
+app.include_router(admin_api.router)
 
 
 @app.get("/privacy")
