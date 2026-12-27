@@ -127,7 +127,7 @@ def _start_flow(client):
 
 
 def _wire_callback(monkeypatch, signing_key, jwks, claims,
-                   resolve_result=None):
+                   resolve_result=None, resolve_exc=None):
     token = make_jwt(signing_key, claims)
     monkeypatch.setattr(
         google, "exchange_code", lambda code, verifier: {"id_token": token}
@@ -137,6 +137,8 @@ def _wire_callback(monkeypatch, signing_key, jwks, claims,
 
     def fake_resolve(provider, subject, email, user_agent, ip):
         calls.append((provider, subject, email))
+        if resolve_exc is not None:
+            raise resolve_exc
         if resolve_result is not None:
             return resolve_result
         raise google.ResolutionNotImplemented("stub in tests")
@@ -164,6 +166,25 @@ def test_callback_success_sets_session_cookie(
     assert "todowiz_session=raw-session-token" in set_cookie
     assert "HttpOnly" in set_cookie and "Secure" in set_cookie
     assert "SameSite=lax" in set_cookie
+
+
+def test_callback_not_invited_redirects_to_app(
+    client, monkeypatch, signing_key, jwks
+):
+    state, nonce = _start_flow(client)
+    calls = _wire_callback(
+        monkeypatch, signing_key, jwks, good_claims(nonce=nonce),
+        resolve_exc=google.AllowlistDenied("not on the allowlist"),
+    )
+    resp = client.get(
+        f"/auth/google/callback?code=abc&state={state}",
+        follow_redirects=False,
+    )
+    assert resp.status_code == 302
+    assert resp.headers["location"].endswith("/?error=not_invited")
+    assert calls == [("google", "google-sub-42", "user@example.com")]
+    # No session is created for a denied sign-in.
+    assert "todowiz_session" not in resp.headers.get("set-cookie", "")
 
 
 def test_callback_unverified_email_refused(

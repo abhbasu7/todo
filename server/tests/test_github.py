@@ -53,7 +53,7 @@ def _start_flow(client):
 
 
 def _wire_callback(monkeypatch, emails=GOOD_EMAILS, profile=PROFILE,
-                   resolve_result=None):
+                   resolve_result=None, resolve_exc=None):
     monkeypatch.setattr(
         github, "exchange_code",
         lambda code, verifier: {"access_token": "gh-token"},
@@ -64,6 +64,8 @@ def _wire_callback(monkeypatch, emails=GOOD_EMAILS, profile=PROFILE,
 
     def fake_resolve(provider, subject, email, user_agent, ip):
         calls.append((provider, subject, email))
+        if resolve_exc is not None:
+            raise resolve_exc
         if resolve_result is not None:
             return resolve_result
         raise github.ResolutionNotImplemented("stub in tests")
@@ -90,6 +92,23 @@ def test_callback_success_sets_session_cookie(client, monkeypatch):
     assert "todowiz_session=raw-session-token" in set_cookie
     assert "HttpOnly" in set_cookie and "Secure" in set_cookie
     assert "SameSite=lax" in set_cookie
+
+
+def test_callback_not_invited_redirects_to_app(client, monkeypatch):
+    state = _start_flow(client)
+    calls = _wire_callback(
+        monkeypatch,
+        resolve_exc=github.AllowlistDenied("not on the allowlist"),
+    )
+    resp = client.get(
+        f"/auth/github/callback?code=abc&state={state}",
+        follow_redirects=False,
+    )
+    assert resp.status_code == 302
+    assert resp.headers["location"].endswith("/?error=not_invited")
+    assert calls == [("github", str(GH_ID), "user@example.com")]
+    # No session is created for a denied sign-in.
+    assert "todowiz_session" not in resp.headers.get("set-cookie", "")
 
 
 def test_callback_no_primary_email_refused(client, monkeypatch):

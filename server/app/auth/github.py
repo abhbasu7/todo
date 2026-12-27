@@ -199,13 +199,19 @@ def github_callback(request: Request, code: str = "", state: str = "",
         )
         return _error("no_verified_email", 403)
 
+    settings = get_settings()
     try:
         result = resolve_login(
             "github", str(subject), email, _user_agent(request),
             _client_ip(request),
         )
     except AllowlistDenied:
-        return _error("not_invited", 403)
+        # resolve_login already wrote the allowlist_denied audit
+        # row. Send the user back to the app, whose signed-out
+        # screen reads ?error=not_invited and explains.
+        return RedirectResponse(
+            settings.base_url + "/?error=not_invited", status_code=302
+        )
     except ResolutionNotImplemented:
         return _error("not_implemented", 501)
 
