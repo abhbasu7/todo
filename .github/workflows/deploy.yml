@@ -16,3 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Deploy to EliteDesk
         run: bash scripts/deploy.sh
+
+  deploy-v4:
+    name: Deploy TodoWiz (V4)
+    runs-on: [self-hosted]
+    concurrency:
+      group: deploy-todowiz
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy TodoWiz to EliteDesk
+        run: bash scripts/deploy-v4.sh
