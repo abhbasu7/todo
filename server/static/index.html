@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Todo</title>
+<!-- iOS PWA -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Todo">
+<meta name="theme-color" content="#fffdf5">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="disclaimer-gate" id="disclaimerGate" role="dialog" aria-modal="true" aria-labelledby="disclaimerHeading">
+  <div class="disclaimer-card">
+    <h2 id="disclaimerHeading">Before you enter</h2>
+    <p>This is a personal homelab project, built for educational and experimental purposes only. It is intended for adults aged 18 and over — if you are under 18, please do not use it. The app is provided 'as is', with no warranties of any kind. The creators accept no liability for how you use it, for any content you create, enter, or store in it, or for any loss or damage arising from its use. You use it entirely at your own risk.</p>
+    <button id="disclaimerOk" type="button">OK — I'm 18 or older, enter</button>
+  </div>
+</div>
+<div class="install-tip" id="installTip">📲 To install on iPhone: tap <b>Share</b> → <b>Add to Home Screen</b> → open it from the icon. It'll run full-screen and work offline.</div>
+<header>
+  <h1>✓ Todo <span class="app-version">v2</span></h1>
+  <div class="actions">
+    <button id="darkBtn">🌙 Dark</button>
+    <button id="exportBtn">Export</button>
+    <button id="importBtn">Import</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+</header>
+<div class="layout">
+  <section class="panel left">
+    <div class="proj-row">
+      <select id="projectSel" title="Project"></select>
+      <button class="icon-btn" id="addProjectBtn" title="New project">＋</button>
+      <button class="icon-btn" id="renameProjectBtn" title="Rename project">✎</button>
+      <button class="icon-btn" id="delProjectBtn" title="Delete project (tasks move to Inbox)">×</button>
+    </div>
+    <div class="add-row">
+      <input id="taskInput" placeholder="Add a task and press Enter…" maxlength="300">
+      <button id="addTaskBtn">Add</button>
+    </div>
+    <input class="search" id="searchInput" placeholder="🔍 Search titles, notes, subtasks…">
+    <div class="row2">
+      <div class="filters">
+        <button data-filter="all" class="active">All</button>
+        <button data-filter="active">Active</button>
+        <button data-filter="done">Done</button>
+      </div>
+      <select id="viewSel" title="View">
+        <option value="list">View: List</option>
+        <option value="today">View: Today</option>
+        <option value="upcoming">View: Upcoming</option>
+      </select>
+      <select id="sortSel" title="Sort">
+        <option value="manual">Sort: Manual</option>
+        <option value="due">Sort: Due date</option>
+        <option value="prio">Sort: Priority</option>
+        <option value="new">Sort: Newest</option>
+      </select>
+    </div>
+    <button id="controlsToggle" class="controls-toggle" title="Show or hide the add, search and filter controls">⌃</button>
+    <div id="taskList"></div>
+    <div class="hint">Double-tap / double-click a title, or tap <span class="flip-x">✎</span>, to edit it. Drag ☰ to reorder.</div>
+  </section>
+  <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize task list" tabindex="0" title="Drag to resize • Double-click to reset"></div>
+  <section class="panel right" id="detailPanel">
+    <button class="back" id="backBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"/><path d="M11 6l-6 6 6 6"/></svg> Back to tasks</button>
+    <div id="detailContent"></div>
+  </section>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
