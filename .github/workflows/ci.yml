@@ -25,6 +25,48 @@ jobs:
       - name: Run smoke checks
         run: node tests/smoke.check.mjs
 
+  server:
+    name: Server tests (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: todowiz_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:ci-password@localhost:5432/todowiz_test
+      SESSION_SECRET: ci-session-secret
+      GOOGLE_CLIENT_ID: ci-google-id
+      GOOGLE_CLIENT_SECRET: ci-google-secret
+      GITHUB_CLIENT_ID: ci-github-id
+      GITHUB_CLIENT_SECRET: ci-github-secret
+      BASE_URL: https://todowiz.nanoapp.cc
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pip-audit
+      - name: Audit dependencies
+        run: pip-audit
+      - name: Apply migrations to the CI database
+        run: alembic upgrade head
+      - name: Run server tests
+        run: python -m pytest tests/ -q
+
   codeql:
     name: CodeQL security scan
     runs-on: ubuntu-latest
@@ -33,6 +75,6 @@ jobs:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
-          languages: javascript-typescript
+          languages: javascript-typescript, python
       - name: Analyze
         uses: github/codeql-action/analyze@v3
