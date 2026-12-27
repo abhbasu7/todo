@@ -1,25 +1,48 @@
+var disclaimerAcceptedAt=null;
 (function(){
   var gate=document.getElementById('disclaimerGate');
-  try{ if(localStorage.getItem('todo_disclaimer_ok')==='1'){ gate.hidden=true; return; } }catch(e){}
+  function accepted(){
+    try{ if(document.cookie.split('; ').indexOf('todo_disclaimer_ok=1')>=0) return true; }catch(e){}
+    try{ return localStorage.getItem('todo_disclaimer_ok')==='1'; }catch(e){ return false; }
+  }
+  try{ disclaimerAcceptedAt=localStorage.getItem('todo_disclaimer_at'); }catch(e){}
+  if(accepted()){ gate.hidden=true; return; }
   document.getElementById('disclaimerOk').addEventListener('click',function(){
-    try{ localStorage.setItem('todo_disclaimer_ok','1'); }catch(e){}
+    disclaimerAcceptedAt=new Date().toISOString();
+    try{ localStorage.setItem('todo_disclaimer_ok','1'); localStorage.setItem('todo_disclaimer_at',disclaimerAcceptedAt); }catch(e){}
+    try{ document.cookie='todo_disclaimer_ok=1; path=/; max-age=31536000; SameSite=Lax'; }catch(e){}
     gate.hidden=true;
+    document.dispatchEvent(new CustomEvent('todowiz:disclaimer'));
   });
 })();
 
-const KEY='todo-v2', OLD_KEY='todo-v1';
-let state=load(), selectedId=state.tasks[0]?.id||null, filter='all', query='', sortMode='manual';
+// ---- TodoWiz V4 data layer (E2): the API is the source of truth.
+// localStorage now holds only a mirror of the user_settings subset
+// (dark, viewMode, projectScope, listW, collapses) for first paint.
+const SETTINGS_KEY='todowiz-settings';
+const SETTING_KEYS=['dark','viewMode','projectScope','listW','detailCollapsed','controlsCollapsed'];
+let state={tasks:[], projects:[], dark:false};
+Object.assign(state, loadLocalSettings());
+let selectedId=null, filter='all', query='', sortMode='manual';
+let meUser=null, csrfToken=null;
 
-function load(){
+function loadLocalSettings(){
   try{
-    let raw=localStorage.getItem(KEY);
-    if(!raw){ const old=localStorage.getItem(OLD_KEY); if(old){ raw=old; } } // migrate v1
-    if(raw){ const p=JSON.parse(raw); if(p&&Array.isArray(p.tasks)){ p.tasks.forEach(normalize); p.projects=Array.isArray(p.projects)?p.projects:[]; return p; } }
+    const raw=localStorage.getItem(SETTINGS_KEY);
+    if(raw){ const p=JSON.parse(raw); if(p&&typeof p==='object') return pickSettings(p); }
+    const legacy=localStorage.getItem('todo-v2'); // settings-only carry-over from the E1 fork
+    if(legacy){ const p=JSON.parse(legacy); if(p&&typeof p==='object') return pickSettings(p); }
   }catch(e){}
-  return {tasks:[], dark:false, projects:[]};
+  return {};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.urgent=!!t.urgent; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
-function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function pickSettings(p){ const o={}; SETTING_KEYS.forEach(k=>{ if(p[k]!==undefined) o[k]=p[k]; }); return o; }
+function settingsSubset(){
+  const o=pickSettings(state);
+  if(disclaimerAcceptedAt) o.disclaimerAcceptedAt=disclaimerAcceptedAt;
+  return o;
+}
+function saveLocalSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settingsSubset())); }catch(e){} }
+function save(){ saveLocalSettings(); scheduleSync(); putSettings(); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
 function selected(){ return state.tasks.find(t=>t.id===selectedId)||null; }
@@ -28,6 +51,298 @@ function projectScope(){ return state.projectScope||'all'; }
 function todayStr(){ const d=new Date(); return d.toISOString().slice(0,10); }
 function dueClass(t){ if(!t.due||t.done) return 'due'; if(t.due<todayStr()) return 'due overdue'; if(t.due===todayStr()) return 'due today'; return 'due'; }
 function dueLabel(t){ if(t.due<todayStr()&&!t.done) return '⚠ '+t.due; if(t.due===todayStr()) return 'Today'; return t.due; }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.urgent=!!t.urgent; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
+
+// ---- API client ----
+function apiError(status, body){ const e=new Error((body&&body.error)||('http_'+status)); e.status=status; e.code=(body&&body.error)||null; e.body=body||null; return e; }
+async function api(path, method, body){
+  const init={method:method||'GET', headers:{}, credentials:'same-origin'};
+  if(init.method!=='GET' && csrfToken) init.headers['X-CSRF-Token']=csrfToken;
+  if(body!==undefined){ init.headers['Content-Type']='application/json'; init.body=JSON.stringify(body); }
+  let res;
+  try{ res=await fetch(path, init); }
+  catch(netErr){ throw apiError(0, {error:'network'}); }
+  let data=null; const txt=await res.text(); if(txt){ try{ data=JSON.parse(txt); }catch(e){} }
+  if(!res.ok) throw apiError(res.status, data);
+  return data;
+}
+
+// ---- Row mapping (API shape <-> V3 in-memory shape) ----
+function projectFromApi(r){ return {id:r.id, name:r.name, position:r.position||0}; }
+function subtaskFromApi(r){ return {id:r.id, title:r.title, done:!!r.done, priority:r.priority||'med', position:r.position||0}; }
+function taskFromApi(r){
+  const t={ id:r.id, title:r.title, done:!!r.done,
+    createdAt:r.created_at?Date.parse(r.created_at):Date.now(),
+    subtasks:Array.isArray(r.subtasks)?r.subtasks.map(subtaskFromApi):[],
+    subtasksLoaded:Array.isArray(r.subtasks),
+    notes:r.notes||'', due:r.due||'', priority:r.priority||'med',
+    pinned:!!r.pinned, pinSeq:r.pin_seq||0, urgent:!!r.urgent,
+    projectId:r.project_id||null, position:r.position||0, version:r.version||1,
+    doneAt:r.done_at||null };
+  t.subtasks.sort((a,b)=>(a.position||0)-(b.position||0));
+  normalize(t);
+  return t;
+}
+function taskBody(t){ return {title:t.title, notes:t.notes||'', due:t.due||null, priority:t.priority, pinned:!!t.pinned, urgent:!!t.urgent, done:!!t.done, project_id:t.projectId||null}; }
+function taskProjFromApi(r){ return {title:r.title, notes:r.notes||'', due:r.due||null, priority:r.priority||'med', pinned:!!r.pinned, urgent:!!r.urgent, done:!!r.done, project_id:r.project_id||null, version:r.version||1, position:r.position||0}; }
+function taskProjFromLocal(t){ return {title:t.title, notes:t.notes||'', due:t.due||null, priority:t.priority, pinned:!!t.pinned, urgent:!!t.urgent, done:!!t.done, project_id:t.projectId||null, version:t.version||1, position:t.position||0}; }
+function subtaskProjFromApi(r){ return {task_id:r.task_id, title:r.title, done:!!r.done, priority:r.priority||'med', position:r.position||0}; }
+function projectProjFromApi(r){ return {name:r.name, position:r.position||0}; }
+
+// ---- Shadows: last known server state, diffed against local state
+// on every save(). Failed calls leave the shadow stale, so the next
+// save() retries the same change.
+const shadow={ projects:new Map(), tasks:new Map(), subtasks:new Map(), taskOrder:[], subOrder:new Map() };
+
+// ---- Settings sync (GET/PUT /api/settings; lands next wave —
+// failures are guarded and a 404 disables it for the session) ----
+let settingsMissing=false, settingsTimer=null;
+async function pullSettings(){
+  if(settingsMissing) return;
+  try{
+    const data=await api('/api/settings');
+    const s=(data&&data.settings)?data.settings:data;
+    if(s&&typeof s==='object'){
+      SETTING_KEYS.forEach(k=>{ if(s[k]!==undefined) state[k]=s[k]; });
+      if(s.disclaimerAcceptedAt) disclaimerAcceptedAt=s.disclaimerAcceptedAt;
+      if(state.projectScope && state.projectScope!=='all' && state.projectScope!=='inbox' && !state.projects.find(p=>p.id===state.projectScope)) state.projectScope='all';
+      saveLocalSettings();
+    }
+  }catch(e){ if(e.status===404) settingsMissing=true; }
+}
+function putSettings(){
+  if(!meUser || settingsMissing) return;
+  clearTimeout(settingsTimer);
+  settingsTimer=setTimeout(async()=>{
+    try{ await api('/api/settings','PUT', settingsSubset()); }
+    catch(e){ if(e.status===404) settingsMissing=true; }
+  },400);
+}
+document.addEventListener('todowiz:disclaimer', ()=>putSettings());
+
+// ---- Sync engine: creates -> updates -> reorders -> deletes ----
+let syncRunning=false, syncDirty=false;
+function scheduleSync(){
+  if(!meUser) return;
+  if(syncRunning){ syncDirty=true; return; }
+  syncRunning=true;
+  (async()=>{
+    try{ do{ syncDirty=false; await flushSync(); }while(syncDirty); }
+    catch(e){ console.error('sync', e); }
+    finally{ syncRunning=false; }
+  })();
+}
+function remapProjectId(oldId, newId){
+  const p=state.projects.find(x=>x.id===oldId); if(p) p.id=newId;
+  state.tasks.forEach(t=>{ if(t.projectId===oldId) t.projectId=newId; });
+  if(state.projectScope===oldId){ state.projectScope=newId; saveLocalSettings(); }
+}
+function remapTaskId(oldId, newId){
+  const t=state.tasks.find(x=>x.id===oldId); if(t) t.id=newId;
+  if(selectedId===oldId) selectedId=newId;
+}
+async function flushSync(){
+  if(!meUser) return;
+  // Projects: create + rename
+  for(const p of [...state.projects]){
+    const sh=shadow.projects.get(p.id);
+    if(!sh){
+      try{
+        const row=await api('/api/projects','POST',{name:p.name});
+        shadow.projects.set(row.id, projectProjFromApi(row));
+        remapProjectId(p.id, row.id);
+        const np=state.projects.find(x=>x.id===row.id); if(np) np.position=row.position||0;
+      }catch(e){ console.error('project create failed', e); }
+    } else if(sh.name!==p.name){
+      try{ const row=await api('/api/projects/'+p.id,'PATCH',{name:p.name}); shadow.projects.set(p.id, projectProjFromApi(row)); }
+      catch(e){ console.error('project update failed', e); }
+    }
+  }
+  // Tasks: create
+  for(const t of [...state.tasks]){
+    if(shadow.tasks.has(t.id)) continue;
+    try{
+      const row=await api('/api/tasks','POST', taskBody(t));
+      remapTaskId(t.id, row.id);
+      const nt=state.tasks.find(x=>x.id===row.id);
+      if(nt){ nt.version=row.version||1; nt.position=row.position||0; }
+      shadow.tasks.set(row.id, taskProjFromApi(row));
+    }catch(e){ console.error('task create failed', e); }
+  }
+  // Tasks: update (field diff against the shadow, base version sent)
+  for(const t of state.tasks){
+    const sh=shadow.tasks.get(t.id); if(!sh) continue;
+    const cur=taskProjFromLocal(t), changed={};
+    ['title','notes','due','priority','pinned','urgent','done','project_id'].forEach(k=>{ if(cur[k]!==sh[k]) changed[k]=cur[k]; });
+    if(!Object.keys(changed).length) continue;
+    try{
+      const row=await api('/api/tasks/'+t.id,'PATCH', Object.assign({}, changed, {version:sh.version}));
+      shadow.tasks.set(t.id, taskProjFromApi(row)); t.version=row.version||t.version; t.position=row.position||0;
+    }catch(e){
+      if(e.status===409 && e.code==='version_conflict') await resolveTaskConflict(t, e);
+      else console.error('task update failed', e);
+    }
+  }
+  // Tasks: reorder (one ordered id list per drag, per DES-22)
+  const orderNow=state.tasks.filter(t=>shadow.tasks.has(t.id)).map(t=>t.id);
+  if(orderNow.join()!==shadow.taskOrder.join()){
+    try{
+      await api('/api/tasks/reorder','POST',{ids:orderNow, task_ids:orderNow});
+      shadow.taskOrder=orderNow;
+      state.tasks.forEach((t,i)=>{ const sh=shadow.tasks.get(t.id); if(sh) sh.position=i*1024; if(shadow.tasks.has(t.id)) t.position=i*1024; });
+    }catch(e){ console.error('task reorder failed', e); }
+  }
+  // Subtasks: create, update, reorder, delete (per parent task)
+  for(const t of state.tasks){
+    if(!shadow.tasks.has(t.id)) continue;
+    for(const s of [...t.subtasks]){
+      if(shadow.subtasks.has(s.id)) continue;
+      try{
+        const row=await api('/api/tasks/'+t.id+'/subtasks','POST',{title:s.title, done:!!s.done, priority:s.priority||'med'});
+        const ns=t.subtasks.find(x=>x.id===s.id); if(ns) ns.id=row.id;
+        shadow.subtasks.set(row.id, subtaskProjFromApi(row));
+      }catch(e){ console.error('subtask create failed', e); }
+    }
+    for(const s of t.subtasks){
+      const sh=shadow.subtasks.get(s.id); if(!sh || sh.task_id!==t.id) continue;
+      const changed={};
+      if(s.title!==sh.title) changed.title=s.title;
+      if(!!s.done!==sh.done) changed.done=!!s.done;
+      if((s.priority||'med')!==sh.priority) changed.priority=s.priority||'med';
+      if(!Object.keys(changed).length) continue;
+      try{ const row=await api('/api/subtasks/'+s.id,'PATCH',changed); shadow.subtasks.set(s.id, subtaskProjFromApi(row)); }
+      catch(e){ console.error('subtask update failed', e); }
+    }
+    const subOrderNow=t.subtasks.filter(s=>shadow.subtasks.has(s.id)).map(s=>s.id);
+    const subOrderShadow=shadow.subOrder.get(t.id)||[];
+    if(subOrderNow.join()!==subOrderShadow.join()){
+      try{ await api('/api/tasks/reorder','POST',{task_id:t.id, ids:subOrderNow, subtask_ids:subOrderNow}); shadow.subOrder.set(t.id, subOrderNow); }
+      catch(e){ console.error('subtask reorder failed', e); }
+    }
+    for(const [sid, sh] of [...shadow.subtasks]){
+      if(sh.task_id!==t.id) continue;
+      if(t.subtasks.find(s=>s.id===sid)) continue;
+      try{ await api('/api/subtasks/'+sid,'DELETE'); }catch(e){ console.error('subtask delete failed', e); }
+      shadow.subtasks.delete(sid);
+    }
+  }
+  // Tasks: delete (soft — server moves them to Trash)
+  for(const [tid] of [...shadow.tasks]){
+    if(state.tasks.find(t=>t.id===tid)) continue;
+    try{ await api('/api/tasks/'+tid,'DELETE'); }catch(e){ console.error('task delete failed', e); }
+    shadow.tasks.delete(tid); shadow.subOrder.delete(tid);
+    for(const [sid, sh] of [...shadow.subtasks]) if(sh.task_id===tid) shadow.subtasks.delete(sid);
+  }
+  // Projects: delete (soft; the server rehomes live tasks to Inbox)
+  for(const [pid] of [...shadow.projects]){
+    if(state.projects.find(p=>p.id===pid)) continue;
+    try{ await api('/api/projects/'+pid,'DELETE'); }catch(e){ console.error('project delete failed', e); }
+    shadow.projects.delete(pid);
+  }
+}
+// DES-22 sync rule: on a version conflict the server row becomes
+// the base and the local edit is re-applied on top (last write wins).
+async function resolveTaskConflict(t, err){
+  let row=null; const b=err.body;
+  if(b) row=b.task||b.current||b.row||((b.id&&b.version!==undefined)?b:null);
+  if(!row){ try{ row=await api('/api/tasks/'+t.id); }catch(e){ console.error('conflict refetch failed', e); return; } }
+  if(!row) return;
+  const fresh=taskFromApi(row);
+  const localName={project_id:'projectId'};
+  ['title','notes','due','priority','pinned','urgent','done','projectId'].forEach(k=>{
+    const apiKey=Object.keys(localName).find(a=>localName[a]===k)||k;
+    const sh=shadow.tasks.get(t.id);
+    if(sh && taskProjFromLocal(t)[apiKey]===sh[apiKey]) t[k]=fresh[k]; // untouched locally -> take server value
+  });
+  shadow.tasks.set(t.id, taskProjFromApi(row)); t.version=row.version||1; t.position=row.position||0;
+  const cur=taskProjFromLocal(t), sh2=shadow.tasks.get(t.id), retry={};
+  ['title','notes','due','priority','pinned','urgent','done','project_id'].forEach(k=>{ if(cur[k]!==sh2[k]) retry[k]=cur[k]; });
+  if(Object.keys(retry).length){
+    try{
+      const r2=await api('/api/tasks/'+t.id,'PATCH', Object.assign({}, retry, {version:sh2.version}));
+      shadow.tasks.set(t.id, taskProjFromApi(r2)); t.version=r2.version||t.version; t.position=r2.position||0;
+    }catch(e){ console.error('conflict re-apply failed', e); }
+  }
+  render();
+}
+
+// ---- Boot: authenticate, then load projects + tasks ----
+async function loadAllTasks(){
+  let rows=[], offset=0; const limit=500;
+  for(;;){
+    const page=await api('/api/tasks?limit='+limit+'&offset='+offset);
+    if(!Array.isArray(page)||!page.length) break;
+    rows=rows.concat(page);
+    if(page.length<limit) break;
+    offset+=limit;
+  }
+  const mapped=rows.map(taskFromApi);
+  // If the list payload does not embed subtasks, fetch the full
+  // rows for the tasks that are missing them.
+  const missing=mapped.filter(t=>!t.subtasksLoaded);
+  await Promise.all(missing.map(async t=>{
+    try{
+      const row=await api('/api/tasks/'+t.id);
+      t.subtasks=taskFromApi(row).subtasks;
+      const i=rows.findIndex(r=>r.id===t.id); if(i>=0) rows[i]=row; // keep the raw row so loadFromApi seeds the subtask shadows from it
+    }
+    catch(e){ console.error('task detail fetch failed', e); }
+    t.subtasksLoaded=true;
+  }));
+  mapped.sort((a,b)=>(a.position||0)-(b.position||0));
+  return {rows, mapped};
+}
+async function loadFromApi(){
+  const [projectRows, taskData]=await Promise.all([ api('/api/projects?limit=500'), loadAllTasks() ]);
+  state.projects=(projectRows||[]).map(projectFromApi);
+  state.tasks=taskData.mapped;
+  shadow.projects.clear(); shadow.tasks.clear(); shadow.subtasks.clear(); shadow.subOrder.clear();
+  (projectRows||[]).forEach(r=>shadow.projects.set(r.id, projectProjFromApi(r)));
+  taskData.rows.forEach(r=>{
+    shadow.tasks.set(r.id, taskProjFromApi(r));
+    const t=state.tasks.find(x=>x.id===r.id);
+    if(t) t.subtasks.forEach(s=>{
+      const sr=(Array.isArray(r.subtasks)?r.subtasks:[]).find(x=>x.id===s.id);
+      if(sr) shadow.subtasks.set(s.id, subtaskProjFromApi(sr));
+    });
+    shadow.subOrder.set(r.id, t?t.subtasks.map(s=>s.id):[]);
+  });
+  shadow.taskOrder=state.tasks.map(t=>t.id);
+  if(state.projectScope && state.projectScope!=='all' && state.projectScope!=='inbox' && !state.projects.find(p=>p.id===state.projectScope)) state.projectScope='all';
+}
+function showSignedOut(msg){
+  document.body.classList.add('signed-out');
+  const panel=document.getElementById('signedOut');
+  if(panel) panel.hidden=false;
+  const msgEl=document.getElementById('signedOutMsg');
+  if(msgEl){
+    const param=new URLSearchParams(location.search).get('error');
+    if(param==='not_invited') msgEl.textContent='That account is not on the invite list for TodoWiz. If you were expecting access, ask the operator to add your email, then sign in again.';
+    else if(msg) msgEl.textContent=msg;
+  }
+}
+async function boot(){
+  let me;
+  try{ me=await api('/api/me'); }
+  catch(e){
+    if(e.status===401) showSignedOut();
+    else showSignedOut('Could not reach the server. Check your connection, then reload this page.');
+    return;
+  }
+  meUser=me.user||null; csrfToken=me.csrf_token||null;
+  const emailEl=document.getElementById('userEmail');
+  if(emailEl) emailEl.textContent=(meUser&&meUser.email)||'';
+  const outBtn=document.getElementById('signOutBtn');
+  if(outBtn) outBtn.hidden=false;
+  const panel=document.getElementById('signedOut');
+  if(panel) panel.hidden=true;
+  document.body.classList.remove('signed-out');
+  try{ await loadFromApi(); }
+  catch(e){ showSignedOut('You are signed in, but your tasks could not be loaded. Reload to try again.'); return; }
+  if(!selectedId || !state.tasks.find(t=>t.id===selectedId)) selectedId=state.tasks[0]?.id||null;
+  await pullSettings();
+  applyListW(state.listW); applyControls(); render();
+}
 
 // ---- Inline editing (tasks + subtasks + detail title) ----
 function startEdit(span, current, onSave){
@@ -314,6 +629,11 @@ document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('clic
   document.querySelectorAll('.filters button').forEach(x=>x.classList.toggle('active',x===b)); render();
 }));
 document.getElementById('backBtn').addEventListener('click',()=>document.body.classList.remove('show-detail'));
+const signOutBtn=document.getElementById('signOutBtn');
+if(signOutBtn) signOutBtn.addEventListener('click', async()=>{
+  try{ await api('/auth/logout','POST'); }catch(e){}
+  location.reload();
+});
 
 // Mobile: swipe right on the detail view to go back to the list (REQ-14)
 const detailPanel=document.getElementById('detailPanel');
@@ -347,23 +667,9 @@ const endSwipe=e=>{
 detailPanel.addEventListener('touchend',endSwipe);
 detailPanel.addEventListener('touchcancel',endSwipe);
 document.getElementById('darkBtn').addEventListener('click',()=>{ state.dark=!state.dark; save(); render(); });
-document.getElementById('exportBtn').addEventListener('click',()=>{
-  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='todo-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); URL.revokeObjectURL(a.href);
-});
-const importFile=document.getElementById('importFile');
-document.getElementById('importBtn').addEventListener('click',()=>importFile.click());
-importFile.addEventListener('change',()=>{
-  const f=importFile.files[0]; if(!f) return;
-  f.text().then(txt=>{
-    try{ const p=JSON.parse(txt); if(!p||!Array.isArray(p.tasks)) throw new Error('bad');
-      if(!confirm(`Import ${p.tasks.length} tasks? This replaces your current list.`)) return;
-      p.tasks.forEach(normalize); state=p; selectedId=state.tasks[0]?.id||null; save(); render();
-    }catch(e){ alert('That file does not look like a todo backup.'); }
-    importFile.value='';
-  });
-});
+
+// Export/import are hidden in the V4 markup this wave: GET
+// /api/export and the import UI both land in Phase B (DES-22).
 
 // iOS install tip: show only in a Safari tab, not when already installed
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -400,4 +706,4 @@ splitEl.addEventListener('keydown',e=>{
   applyListW(leftEl.getBoundingClientRect().width+(e.key==='ArrowRight'?16:-16));
   const w=parseInt(leftEl.style.width); if(w){ state.listW=w; save(); }
 });
-render();
+boot();
