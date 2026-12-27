@@ -17,6 +17,7 @@ from .auth import google as google_auth
 from .auth import routes as auth_routes
 from .db import get_engine
 from .limits import install_limits
+from .security_headers import install_security_headers
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -28,6 +29,7 @@ app = FastAPI(
 )
 
 install_limits(app)
+install_security_headers(app)
 
 
 @app.on_event("startup")
