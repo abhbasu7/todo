@@ -7,6 +7,7 @@ coordinator's startup wiring produces at integration.
 """
 import uuid
 from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from fastapi import FastAPI
@@ -16,6 +17,7 @@ from sqlalchemy import create_engine, func, select
 from app import db as db_module
 from app import models
 from app.auth import _schema
+from app.auth import google as google_module
 from app.auth import routes as auth_routes
 from app.auth import sessions as session_service
 from app.auth.resolution import AllowlistDenied, resolve_login
@@ -184,6 +186,49 @@ def test_denied_audits_and_creates_nothing(full_engine):
     ]
     assert count(full_engine, _users) == 1
     assert count(full_engine, _identities) == 1
+    assert count(full_engine, _sessions_t) == 0
+
+
+def test_denied_google_callback_redirects_and_audits(
+    full_engine, monkeypatch
+):
+    """End to end: a Google sign-in whose email is not invited
+    lands back in the app (302 to /?error=not_invited) instead
+    of a bare error page, and the allowlist_denied audit row
+    written inside resolve_login is still there."""
+    app = FastAPI()
+    app.include_router(auth_routes.router)
+    app.include_router(google_module.router)
+    client = TestClient(app, base_url="https://testserver")
+
+    login = client.get("/auth/google/login", follow_redirects=False)
+    assert login.status_code == 302
+    state = parse_qs(urlparse(login.headers["location"]).query)["state"][0]
+
+    monkeypatch.setattr(
+        google_module, "exchange_code",
+        lambda code, verifier: {"id_token": "fake-token"},
+    )
+    monkeypatch.setattr(google_module, "fetch_jwks", lambda: {})
+    monkeypatch.setattr(
+        google_module, "verify_id_token",
+        lambda token, jwks, client_id, nonce: {
+            "sub": "g-stranger",
+            "email": "stranger@example.com",
+            "email_verified": True,
+        },
+    )
+    resp = client.get(
+        f"/auth/google/callback?code=abc&state={state}",
+        follow_redirects=False,
+    )
+    assert resp.status_code == 302
+    assert resp.headers["location"].endswith("/?error=not_invited")
+    assert "todowiz_session" not in resp.headers.get("set-cookie", "")
+    assert audit_rows(full_engine) == [
+        ("allowlist_denied", None, "google")
+    ]
+    assert count(full_engine, _users) == 0
     assert count(full_engine, _sessions_t) == 0
 
 
