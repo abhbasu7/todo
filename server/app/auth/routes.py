@@ -9,6 +9,7 @@ from sqlalchemy import select
 from . import sessions as session_service
 from ._schema import get_engine, identities
 from .deps import require_user
+from .resolution import audit_event
 
 router = APIRouter()
 
@@ -59,10 +60,19 @@ def me(request: Request, user=Depends(require_user)):
 @router.post("/auth/logout")
 def logout(request: Request):
     """Revoke the session server-side and clear the cookie.
-    Idempotent: no live session still returns ok."""
+    Idempotent: no live session still returns ok. A live
+    session's logout is audit-logged (DES-22)."""
     token = request.cookies.get(session_service.COOKIE_NAME)
     if token:
+        session = session_service.get_session(token)
         session_service.revoke_token(token)
+        if session is not None:
+            audit_event(
+                "logout",
+                user_id=session["user_id"],
+                ip=request.client.host if request.client else "",
+                user_agent=request.headers.get("user-agent", ""),
+            )
     response = JSONResponse({"status": "ok"})
     session_service.clear_session_cookie(response)
     return response

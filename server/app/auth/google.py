@@ -27,6 +27,7 @@ from . import sessions as session_service
 from .resolution import (
     AllowlistDenied,
     ResolutionNotImplemented,
+    audit_event,
     resolve_login,
 )
 
@@ -225,6 +226,10 @@ def google_callback(request: Request, code: str = "", state: str = "",
         return _error("jwks_unavailable", 502)
 
     if claims.get("email_verified") is not True:
+        audit_event(
+            "login_failure", provider="google",
+            ip=_client_ip(request), user_agent=_user_agent(request),
+        )
         return _error("email_not_verified", 403)
     email = claims.get("email")
     subject = claims.get("sub")
