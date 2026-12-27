@@ -3,8 +3,9 @@
 GET    /api/projects          list (paginated, limit/offset)
 POST   /api/projects          create (name required, 200 cap)
 PATCH  /api/projects/{id}     rename / reposition
-DELETE /api/projects/{id}     soft delete; live tasks rehomed
-                              to Inbox (project_id = null)
+DELETE /api/projects/{id}     soft delete; all tasks (live and
+                              trashed) rehomed to Inbox
+                              (project_id = null)
 
 All queries are scoped to the authenticated user. Errors use
 the contract shape {"error": code, "detail": ...}.
@@ -182,15 +183,15 @@ def delete_project(
     if project is None:
         return _err(404, "not_found", "project not found")
 
-    # Rehome live tasks to Inbox, as in V3 (DES-22). Trashed
-    # tasks keep their project_id; C2's restore path owns that
-    # case.
+    # Rehome ALL of the project's tasks to Inbox, as in V3
+    # (DES-22): live and trashed alike. Trashed tasks keep
+    # their deleted_at; only project_id changes, so a later
+    # restore lands them in Inbox (coordinator ruling, Wave 2).
     db.execute(
         update(Task)
         .where(
             Task.project_id == project.id,
             Task.user_id == user.id,
-            Task.deleted_at.is_(None),
         )
         .values(project_id=None)
     )

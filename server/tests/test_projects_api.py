@@ -203,7 +203,7 @@ def test_update_project(client, holder, users):
     assert resp.status_code == 404
 
 
-def test_delete_project_rehomes_live_tasks(client, db_factory, users):
+def test_delete_project_rehomes_all_tasks(client, db_factory, users):
     pid = client.post("/api/projects", json={"name": "Doomed"}).json()["id"]
     alice = users["alice"]
     now = datetime.now(timezone.utc)
@@ -233,9 +233,14 @@ def test_delete_project_rehomes_live_tasks(client, db_factory, users):
         live = db.get(Task, live_id)
         trashed = db.get(Task, trashed_id)
         assert live.project_id is None  # rehomed to Inbox
-        # Trashed tasks keep their project_id for now (C2 owns
-        # the restore path) — pinned here to document the choice.
-        assert trashed.project_id == uuid.UUID(pid)
+        # Coordinator ruling (Wave 2): trashed tasks are
+        # rehomed too — project_id nulled, deleted_at kept, so
+        # restoring one lands it in Inbox.
+        assert trashed.project_id is None
+        assert trashed.deleted_at is not None
+        assert trashed.deleted_at.replace(tzinfo=None) == now.replace(
+            tzinfo=None
+        )
 
 
 def test_project_quota(client, db_factory, users):
