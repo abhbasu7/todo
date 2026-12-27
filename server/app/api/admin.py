@@ -77,13 +77,18 @@ def _out(entry: AllowlistEntry) -> dict:
 
 @router.get("/allowlist")
 def list_allowlist(
+    limit: int = 100,
+    offset: int = 0,
     db: Session = Depends(get_db),
     admin=Depends(require_admin),
 ):
+    limit = max(1, min(limit, 500))
+    offset = max(0, offset)
     rows = db.scalars(
-        select(AllowlistEntry).order_by(
-            AllowlistEntry.created_at, AllowlistEntry.email
-        )
+        select(AllowlistEntry)
+        .order_by(AllowlistEntry.created_at, AllowlistEntry.email)
+        .limit(limit)
+        .offset(offset)
     ).all()
     return [_out(e) for e in rows]
 

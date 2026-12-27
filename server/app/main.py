@@ -16,6 +16,7 @@ from .auth import github as github_auth
 from .auth import google as google_auth
 from .auth import routes as auth_routes
 from .db import get_engine
+from .limits import install_limits
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -25,6 +26,8 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+
+install_limits(app)
 
 
 @app.on_event("startup")
