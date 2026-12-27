@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Todo</title>
+<title>TodoWiz</title>
 <!-- iOS PWA -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Todo">
+<meta name="apple-mobile-web-app-title" content="TodoWiz">
 <meta name="theme-color" content="#fffdf5">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -25,14 +25,25 @@
 </div>
 <div class="install-tip" id="installTip">📲 To install on iPhone: tap <b>Share</b> → <b>Add to Home Screen</b> → open it from the icon. It'll run full-screen and work offline.</div>
 <header>
-  <h1>✓ Todo <span class="app-version">v2</span></h1>
+  <h1>✓ TodoWiz <span class="app-version">v4</span></h1>
   <div class="actions">
+    <span id="userEmail" class="user-email"></span>
     <button id="darkBtn">🌙 Dark</button>
-    <button id="exportBtn">Export</button>
-    <button id="importBtn">Import</button>
+    <button id="signOutBtn" hidden>Sign out</button>
+    <button id="exportBtn" hidden>Export</button>
+    <button id="importBtn" hidden>Import</button>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>
 </header>
+<main class="signin-panel" id="signedOut" hidden>
+  <div class="signin-card">
+    <h2>Welcome to TodoWiz</h2>
+    <p id="signedOutMsg">TodoWiz is invite-only. Sign in with an invited account to see your tasks.</p>
+    <a class="signin-btn" href="/auth/google/login">Sign in with Google</a>
+    <a class="signin-btn" href="/auth/github/login">Sign in with GitHub</a>
+    <p class="hint">No account is created unless your email is on the invite list.</p>
+  </div>
+</main>
 <div class="layout">
   <section class="panel left">
     <div class="proj-row">
