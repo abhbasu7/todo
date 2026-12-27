@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 def _user_id(user):
     # require_user returns a dict; test fakes may return an
     # ORM object. Accept both (same pattern as tasks.py).
-    return user["id"] if isinstance(user, dict) else _user_id(user)
+    return user["id"] if isinstance(user, dict) else user.id
 
 
 MAX_PROJECTS_PER_USER = 200
