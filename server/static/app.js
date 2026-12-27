@@ -25,6 +25,7 @@ let state={tasks:[], projects:[], dark:false};
 Object.assign(state, loadLocalSettings());
 let selectedId=null, filter='all', query='', sortMode='manual';
 let meUser=null, csrfToken=null;
+let offlineMode=false, snapshotServed=false;
 
 function loadLocalSettings(){
   try{
@@ -64,6 +65,7 @@ async function api(path, method, body){
   catch(netErr){ throw apiError(0, {error:'network'}); }
   let data=null; const txt=await res.text(); if(txt){ try{ data=JSON.parse(txt); }catch(e){} }
   if(!res.ok) throw apiError(res.status, data);
+  if(res.headers.get('x-todowiz-snapshot')) snapshotServed=true;
   return data;
 }
 
@@ -111,7 +113,7 @@ async function pullSettings(){
   }catch(e){ if(e.status===404) settingsMissing=true; }
 }
 function putSettings(){
-  if(!meUser || settingsMissing) return;
+  if(!meUser || offlineMode || settingsMissing) return;
   clearTimeout(settingsTimer);
   settingsTimer=setTimeout(async()=>{
     try{ await api('/api/settings','PUT', settingsSubset()); }
@@ -123,7 +125,7 @@ document.addEventListener('todowiz:disclaimer', ()=>putSettings());
 // ---- Sync engine: creates -> updates -> reorders -> deletes ----
 let syncRunning=false, syncDirty=false;
 function scheduleSync(){
-  if(!meUser) return;
+  if(!meUser || offlineMode) return;
   if(syncRunning){ syncDirty=true; return; }
   syncRunning=true;
   (async()=>{
@@ -266,6 +268,47 @@ async function resolveTaskConflict(t, err){
   render();
 }
 
+// ---- Offline mode (E4): the service worker served its last
+// good /api/projects + /api/tasks responses because the network
+// is unreachable. The snapshot is read-only — the sync engine
+// stays silent and every mutation control is inert — until a
+// live load succeeds again. A 401 is never offline mode: it
+// shows the signed-out screen and the snapshot stays hidden.
+function enterOfflineMode(){
+  offlineMode=true;
+  document.body.classList.add('offline');
+  const b=document.getElementById('offlineBanner'); if(b) b.hidden=false;
+  applyOfflineUi();
+}
+function exitOfflineMode(){
+  if(!offlineMode) return;
+  offlineMode=false;
+  document.body.classList.remove('offline');
+  const b=document.getElementById('offlineBanner'); if(b) b.hidden=true;
+  applyOfflineUi();
+}
+function applyOfflineUi(){
+  const ti=document.getElementById('taskInput'); if(ti) ti.disabled=offlineMode;
+  const ab=document.getElementById('addTaskBtn'); if(ab) ab.disabled=offlineMode;
+  const ap=document.getElementById('addProjectBtn'); if(ap) ap.disabled=offlineMode;
+}
+// Boot variant for when /api/me itself is unreachable: load
+// anyway — if the data that comes back is the snapshot, run
+// read-only on it. Returns false when there is no usable
+// snapshot (nothing cached, or the load came back live, which
+// cannot happen while /api/me is failing).
+async function tryOfflineBoot(){
+  try{ await loadFromApi(); }catch(e){ return false; }
+  if(!snapshotServed) return false;
+  const panel=document.getElementById('signedOut'); if(panel) panel.hidden=true;
+  document.body.classList.remove('signed-out');
+  enterOfflineMode();
+  if(!selectedId || !state.tasks.find(t=>t.id===selectedId)) selectedId=state.tasks[0]?.id||null;
+  render();
+  return true;
+}
+window.addEventListener('online', ()=>{ if(offlineMode) boot(); });
+
 // ---- Boot: authenticate, then load projects + tasks ----
 async function loadAllTasks(){
   let rows=[], offset=0; const limit=500;
@@ -293,6 +336,7 @@ async function loadAllTasks(){
   return {rows, mapped};
 }
 async function loadFromApi(){
+  snapshotServed=false;
   const [projectRows, taskData]=await Promise.all([ api('/api/projects?limit=500'), loadAllTasks() ]);
   state.projects=(projectRows||[]).map(projectFromApi);
   state.tasks=taskData.mapped;
@@ -325,8 +369,8 @@ async function boot(){
   let me;
   try{ me=await api('/api/me'); }
   catch(e){
-    if(e.status===401) showSignedOut();
-    else showSignedOut('Could not reach the server. Check your connection, then reload this page.');
+    if(e.status===401){ exitOfflineMode(); showSignedOut(); }
+    else if(!await tryOfflineBoot()) showSignedOut('Could not reach the server. Check your connection, then reload this page.');
     return;
   }
   meUser=me.user||null; csrfToken=me.csrf_token||null;
@@ -338,7 +382,13 @@ async function boot(){
   if(panel) panel.hidden=true;
   document.body.classList.remove('signed-out');
   try{ await loadFromApi(); }
-  catch(e){ showSignedOut('You are signed in, but your tasks could not be loaded. Reload to try again.'); return; }
+  catch(e){
+    if(e.status===401){ showSignedOut(); return; }
+    if(e.status===0 && await tryOfflineBoot()) return;
+    showSignedOut('You are signed in, but your tasks could not be loaded. Reload to try again.');
+    return;
+  }
+  if(snapshotServed) enterOfflineMode(); else exitOfflineMode();
   if(!selectedId || !state.tasks.find(t=>t.id===selectedId)) selectedId=state.tasks[0]?.id||null;
   await pullSettings();
   applyListW(state.listW); applyControls(); render();
@@ -346,6 +396,7 @@ async function boot(){
 
 // ---- Inline editing (tasks + subtasks + detail title) ----
 function startEdit(span, current, onSave){
+  if(offlineMode) return;
   if(span.parentElement.querySelector('.edit-input')) return;
   const input=document.createElement('input');
   input.className='edit-input'; input.value=current; input.maxLength=300;
@@ -368,12 +419,14 @@ function startEdit(span, current, onSave){
 }
 
 function addTask(title){
+  if(offlineMode) return;
   title=(title||'').trim(); if(!title) return;
   const sc=projectScope();
   const t={id:uid(),title,done:false,createdAt:Date.now(),subtasks:[],notes:'',due:'',priority:'med',projectId:(sc!=='all'&&sc!=='inbox')?sc:null};
   state.tasks.unshift(t); selectedId=t.id; save(); render();
 }
 function deleteTask(id){
+  if(offlineMode) return;
   const t=state.tasks.find(x=>x.id===id);
   if(!confirm(`Delete "${t?.title}" and its ${t?.subtasks.length||0} subtasks?`)) return;
   state.tasks=state.tasks.filter(x=>x.id!==id);
@@ -425,8 +478,8 @@ function render(){
   }
   pSel.value=projectScope();
   const curProj=(state.projects||[]).find(p=>p.id===projectScope());
-  document.getElementById('renameProjectBtn').disabled=!curProj;
-  document.getElementById('delProjectBtn').disabled=!curProj;
+  document.getElementById('renameProjectBtn').disabled=offlineMode||!curProj;
+  document.getElementById('delProjectBtn').disabled=offlineMode||!curProj;
   // Left
   const list=document.getElementById('taskList');
   const prevTaskRects=animateFlip?captureRects(list):null;
@@ -464,27 +517,27 @@ function render(){
     const el=document.createElement('div');
     el.className='task'+(t.done?' done':'')+(t.urgent?' urgent':'')+(t.id===selectedId?' selected':'');
     el.dataset.id=t.id;
-    el.draggable = sortMode==='manual';
+    el.draggable = sortMode==='manual' && !offlineMode;
     el.innerHTML=`<span class="drag" title="Drag to reorder">☰</span>
-      <input type="checkbox" ${t.done?'checked':''}>
+      <input type="checkbox" ${t.done?'checked':''}${offlineMode?' disabled':''}>
       <span class="prio ${t.priority}" title="${t.priority} priority"></span>
       <span class="title">${esc(t.title)}</span>
       ${t.due?`<span class="badge ${dueClass(t)}">${dueLabel(t)}</span>`:''}
       ${t.subtasks.length?`<span class="meta">${doneSubs}/${t.subtasks.length}</span>`:''}
       ${(scNow==='all'&&t.projectId)?`<span class="meta">📁 ${esc(projectName(t.projectId))}</span>`:''}
-      <button class="icon-btn urgent-btn${t.urgent?' on':''}" title="${t.urgent?'Remove urgent highlight':'Mark urgent'}">!</button>
-      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}">📌</button>
-      <button class="icon-btn edit" title="Edit">✎</button>
-      <button class="icon-btn del" title="Delete">×</button>`;
+      <button class="icon-btn urgent-btn${t.urgent?' on':''}" title="${t.urgent?'Remove urgent highlight':'Mark urgent'}"${offlineMode?' disabled':''}>!</button>
+      <button class="icon-btn pin${t.pinned?' on':''}" title="${t.pinned?'Unpin':'Pin to top'}"${offlineMode?' disabled':''}>📌</button>
+      <button class="icon-btn edit" title="Edit"${offlineMode?' disabled':''}>✎</button>
+      <button class="icon-btn del" title="Delete"${offlineMode?' disabled':''}>×</button>`;
     const titleSpan=el.querySelector('.title');
     const doEdit=()=>startEdit(titleSpan, t.title, v=>{ t.title=v; save(); });
     el.querySelector('.edit').addEventListener('click',e=>{ e.stopPropagation(); doEdit(); });
     titleSpan.addEventListener('dblclick',e=>{ e.stopPropagation(); doEdit(); });
     el.querySelector('input').addEventListener('click',e=>e.stopPropagation());
-    el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; save(); animateFlip=true; render(); });
+    el.querySelector('input').addEventListener('change',e=>{ if(offlineMode){ render(); return; } t.done=e.target.checked; save(); animateFlip=true; render(); });
     el.querySelector('.del').addEventListener('click',e=>{ e.stopPropagation(); deleteTask(t.id); });
-    el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); t.pinned=!t.pinned; save(); render(); });
-    el.querySelector('.urgent-btn').addEventListener('click',e=>{ e.stopPropagation(); t.urgent=!t.urgent; save(); render(); });
+    el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); if(offlineMode) return; t.pinned=!t.pinned; save(); render(); });
+    el.querySelector('.urgent-btn').addEventListener('click',e=>{ e.stopPropagation(); if(offlineMode) return; t.urgent=!t.urgent; save(); render(); });
     el.addEventListener('click',()=>{ selectedId=t.id; document.body.classList.add('show-detail'); render(); });
     // drag reorder (manual sort only)
     el.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',t.id); });
@@ -492,6 +545,7 @@ function render(){
     el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
     el.addEventListener('drop',e=>{
       e.preventDefault(); el.classList.remove('drag-over');
+      if(offlineMode) return;
       const fromId=e.dataTransfer.getData('text/plain');
       const from=state.tasks.findIndex(x=>x.id===fromId), to=state.tasks.findIndex(x=>x.id===t.id);
       if(from<0||to<0||from===to) return;
@@ -514,30 +568,30 @@ function render(){
     <div class="hint">Double-click title to edit • ${t.subtasks.length?`${doneSubs} of ${t.subtasks.length} subtasks done (${pct}%)`:'No subtasks yet'}</div>
     <div class="progress"><div class="progress-fill"></div></div>
     <div class="fields">
-      <label>Due date <input type="date" id="dueInput" value="${t.due||''}"></label>
-      <label>Project <select id="projSel">
+      <label>Due date <input type="date" id="dueInput" value="${t.due||''}"${offlineMode?' disabled':''}></label>
+      <label>Project <select id="projSel"${offlineMode?' disabled':''}>
         <option value="" ${!t.projectId?'selected':''}>Inbox</option>
         ${(state.projects||[]).map(p=>`<option value="${p.id}" ${t.projectId===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
       </select></label>
-      <label>Priority <select id="prioSel">
+      <label>Priority <select id="prioSel"${offlineMode?' disabled':''}>
         <option value="high" ${t.priority==='high'?'selected':''}>🔴 High</option>
         <option value="med" ${t.priority==='med'?'selected':''}>🟡 Medium</option>
         <option value="low" ${t.priority==='low'?'selected':''}>⚪ Low</option>
       </select></label>
     </div>
-    <textarea id="notesInput" placeholder="Notes for this task… (saves automatically)">${esc(t.notes||'')}</textarea>
-    <div class="add-row"><input id="subInput" placeholder="Add a subtask and press Enter…" maxlength="300"><button id="addSubBtn">Add</button></div>
+    <textarea id="notesInput" placeholder="Notes for this task… (saves automatically)"${offlineMode?' readonly':''}>${esc(t.notes||'')}</textarea>
+    <div class="add-row"><input id="subInput" placeholder="Add a subtask and press Enter…" maxlength="300"${offlineMode?' disabled':''}><button id="addSubBtn"${offlineMode?' disabled':''}>Add</button></div>
     <div id="subList"></div>
     <div class="hint">Drag ☰ to reorder subtasks. Order saves automatically.</div>
-    <div class="action-bar"><button class="danger" id="delTaskBtn">Delete task</button><button class="ghost" id="dupBtn">Duplicate</button></div>`;
+    <div class="action-bar"><button class="danger" id="delTaskBtn"${offlineMode?' disabled':''}>Delete task</button><button class="ghost" id="dupBtn"${offlineMode?' disabled':''}>Duplicate</button></div>`;
   detail.querySelector('.progress-fill').style.width=pct+'%';
   detail.querySelector('#detailToggle').addEventListener('click',()=>{ state.detailCollapsed=!state.detailCollapsed; save(); render(); });
   detail.querySelector('#detailTitle').addEventListener('dblclick',e=>{
     startEdit(e.target, t.title, v=>{ t.title=v; save(); });
   });
-  detail.querySelector('#dueInput').addEventListener('change',e=>{ t.due=e.target.value; save(); render(); });
-  detail.querySelector('#prioSel').addEventListener('change',e=>{ t.priority=e.target.value; save(); render(); });
-  detail.querySelector('#projSel').addEventListener('change',e=>{ t.projectId=e.target.value||null; save(); render(); });
+  detail.querySelector('#dueInput').addEventListener('change',e=>{ if(offlineMode){ render(); return; } t.due=e.target.value; save(); render(); });
+  detail.querySelector('#prioSel').addEventListener('change',e=>{ if(offlineMode){ render(); return; } t.priority=e.target.value; save(); render(); });
+  detail.querySelector('#projSel').addEventListener('change',e=>{ if(offlineMode){ render(); return; } t.projectId=e.target.value||null; save(); render(); });
   let noteTimer;
   detail.querySelector('#notesInput').addEventListener('input',e=>{ t.notes=e.target.value; clearTimeout(noteTimer); noteTimer=setTimeout(save,300); });
   const subList=detail.querySelector('#subList');
@@ -551,14 +605,14 @@ function render(){
     const el=document.createElement('div');
     el.className='sub'+(s.done?' done':'');
     el.dataset.id=s.id;
-    el.draggable=true;
-    el.innerHTML=`<span class="drag" title="Drag to reorder subtask">☰</span><input type="checkbox" ${s.done?'checked':''}><span class="prio ${s.priority}" title="${s.priority} priority — tap to change"></span><span class="title">${esc(s.title)}</span><button class="icon-btn edit" title="Edit">✎</button><button class="icon-btn del">×</button>`;
+    el.draggable=!offlineMode;
+    el.innerHTML=`<span class="drag" title="Drag to reorder subtask">☰</span><input type="checkbox" ${s.done?'checked':''}${offlineMode?' disabled':''}><span class="prio ${s.priority}" title="${s.priority} priority — tap to change"></span><span class="title">${esc(s.title)}</span><button class="icon-btn edit" title="Edit"${offlineMode?' disabled':''}>✎</button><button class="icon-btn del"${offlineMode?' disabled':''}>×</button>`;
     const span=el.querySelector('.title');
     const doEdit=()=>startEdit(span, s.title, v=>{ s.title=v; save(); });
     el.querySelector('.edit').addEventListener('click',doEdit);
     span.addEventListener('dblclick',doEdit);
-    el.querySelector('input').addEventListener('change',e=>{ s.done=e.target.checked; save(); animateFlip=true; render(); });
-    el.querySelector('.prio').addEventListener('click',e=>{ e.stopPropagation(); s.priority = s.priority==='high' ? 'med' : s.priority==='med' ? 'low' : 'high'; save(); render(); });
+    el.querySelector('input').addEventListener('change',e=>{ if(offlineMode){ render(); return; } s.done=e.target.checked; save(); animateFlip=true; render(); });
+    el.querySelector('.prio').addEventListener('click',e=>{ e.stopPropagation(); if(offlineMode) return; s.priority = s.priority==='high' ? 'med' : s.priority==='med' ? 'low' : 'high'; save(); render(); });
     el.querySelector('.del').addEventListener('click',()=>{ t.subtasks=t.subtasks.filter(x=>x.id!==s.id); save(); render(); });
     // Keep subtask drags separate from task drags and text editing.
     el.addEventListener('dragstart',e=>{
@@ -577,6 +631,7 @@ function render(){
     el.addEventListener('dragend',clearSubDrag);
     el.addEventListener('drop',e=>{
       e.preventDefault();
+      if(offlineMode) return;
       const fromId=e.dataTransfer.getData('application/x-todo-subtask');
       const valid=draggedSubId && fromId===draggedSubId;
       clearSubDrag();
@@ -589,10 +644,11 @@ function render(){
   });
   flipSettle(subList, prevSubRects); animateFlip=false;
   const input=detail.querySelector('#subInput');
-  const addSub=()=>{ const v=input.value.trim(); if(!v) return; t.subtasks.push({id:uid(),title:v,done:false,priority:'med'}); save(); render(); const n=document.querySelector('#subInput'); if(n) n.focus(); };
+  const addSub=()=>{ if(offlineMode) return; const v=input.value.trim(); if(!v) return; t.subtasks.push({id:uid(),title:v,done:false,priority:'med'}); save(); render(); const n=document.querySelector('#subInput'); if(n) n.focus(); };
   detail.querySelector('#addSubBtn').addEventListener('click',addSub);
   input.addEventListener('keydown',e=>{ if(e.key==='Enter') addSub(); });
   detail.querySelector('#dupBtn').addEventListener('click',()=>{
+    if(offlineMode) return;
     const copy=JSON.parse(JSON.stringify(t)); copy.id=uid(); copy.title=t.title+' (copy)'; copy.done=false;
     copy.subtasks.forEach(s=>{ s.id=uid(); s.done=false; });
     state.tasks.splice(state.tasks.findIndex(x=>x.id===t.id)+1,0,copy); selectedId=copy.id; save(); render();
@@ -610,15 +666,18 @@ document.getElementById('sortSel').addEventListener('change',e=>{ sortMode=e.tar
 document.getElementById('viewSel').addEventListener('change',e=>{ state.viewMode=e.target.value; save(); render(); });
 document.getElementById('projectSel').addEventListener('change',e=>{ state.projectScope=e.target.value; save(); render(); });
 document.getElementById('addProjectBtn').addEventListener('click',()=>{
+  if(offlineMode) return;
   const name=(prompt('Project name')||'').trim(); if(!name) return;
   const p={id:uid(),name}; state.projects=state.projects||[]; state.projects.push(p); state.projectScope=p.id; save(); render();
 });
 document.getElementById('renameProjectBtn').addEventListener('click',()=>{
+  if(offlineMode) return;
   const p=(state.projects||[]).find(p=>p.id===projectScope()); if(!p) return;
   const name=(prompt('Rename project',p.name)||'').trim(); if(!name) return;
   p.name=name; save(); render();
 });
 document.getElementById('delProjectBtn').addEventListener('click',()=>{
+  if(offlineMode) return;
   const p=(state.projects||[]).find(p=>p.id===projectScope()); if(!p) return;
   if(!confirm(`Delete project "${p.name}"? Its tasks move to Inbox.`)) return;
   state.tasks.forEach(t=>{ if(t.projectId===p.id) t.projectId=null; });

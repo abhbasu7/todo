@@ -88,6 +88,8 @@ textarea { width:100%; min-height:4.5rem; padding:.75rem; border:1px solid var(-
 .disclaimer-card p { font-size:1rem; line-height:1.6; margin-bottom:1.25rem; }
 .disclaimer-card button { width:100%; min-height:2.75rem; padding:.75rem 1rem; background:var(--accent); color:var(--accent-text); border:1px solid var(--border); border-radius:.5rem; cursor:pointer; font-weight:600; font-size:1rem; }
 .install-tip { display:none; background:var(--chip-today-bg); color:var(--chip-today-text); padding:.75rem 1rem; font-size:.875rem; line-height:1.5; }
+.offline-banner { background:var(--chip-today-bg); color:var(--chip-today-text); padding:.625rem 1rem; font-size:.875rem; line-height:1.4; text-align:center; }
+.offline-banner[hidden] { display:none; }
 /* Highlight the row when any of its controls has focus. */
 .task:focus-within, .sub:focus-within { background:var(--hover); outline:2px solid var(--focus); outline-offset:-2px; }
 button:focus-visible, input:focus, select:focus, textarea:focus { outline:2px solid var(--focus); outline-offset:2px; }
