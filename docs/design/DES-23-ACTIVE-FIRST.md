@@ -21,3 +21,16 @@ each group, unchanged.
   the pinned active group and inside the pinned completed
   group separately when it merges.
 - Cache bumped to todo-v3-15.
+
+## Addition — completion recency inside the done subset
+
+Tasks gain a `doneAt` epoch-ms field: normalize backfills
+0, the row checkbox stamps Date.now() on completion and
+clears it on un-completion, and Duplicate clears it on the
+copy. The comparator gains one term after the rank: when
+both tasks are done, `(b.doneAt||0)-(a.doneAt||0)` orders
+newest completion first, ahead of the sort key. Legacy
+completed tasks (doneAt 0) tie and fall through to the
+sort key, preserving their previous relative order. The
+term is inert in Today and Upcoming, which exclude done
+tasks. Cache bumped to todo-v3-16.

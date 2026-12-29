@@ -19,3 +19,11 @@ list.
 
 - Smoke checks section 32; judged by Abhi on the preview
   before merge.
+
+## Addition (Abhi, 2026-12-28) — newest completion first
+
+- Within the completed subset, the most recently completed
+  task sits on top.
+- Tasks completed before this change carry no completion
+  timestamp; they keep the current sort order among
+  themselves, below any task completed afterwards.

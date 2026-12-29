@@ -245,6 +245,9 @@ ok(html.includes("t.urgent=!t.urgent; save(); render();"), 'toggling urgent save
 // 32. Active-first ordering (REQ-23): every active task ranks
 // above every completed one; pins order within each side.
 ok(html.includes('const pinRank=t=>t.done?(t.pinned?2:3):(t.pinned?0:1);'), 'pinRank ranks active (pinned 0, unpinned 1) above done (pinned 2, unpinned 3)');
+ok(html.includes('t.doneAt=t.doneAt||0'), 'normalize backfills the completion timestamp');
+ok(html.includes('t.doneAt=t.done?Date.now():0'), 'checking a task stamps its completion time and unchecking clears it');
+ok(html.includes('(a.done&&b.done ? (b.doneAt||0)-(a.doneAt||0) : 0)'), 'within the done subset the most recently completed task sorts first');
 
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);

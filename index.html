@@ -205,7 +205,7 @@ function load(){
   }catch(e){}
   return {tasks:[], dark:false, projects:[]};
 }
-function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.urgent=!!t.urgent; t.projectId=t.projectId||null; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
+function normalize(t){ t.subtasks=t.subtasks||[]; t.notes=t.notes||''; t.due=t.due||''; t.priority=t.priority||'med'; t.pinned=!!t.pinned; t.urgent=!!t.urgent; t.projectId=t.projectId||null; t.doneAt=t.doneAt||0; t.subtasks.forEach(s=>{ s.done=!!s.done; s.priority=s.priority||'med'; }); }
 function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
@@ -321,7 +321,7 @@ function render(){
   const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
     : sortMode==='prio' ? w[a.priority]-w[b.priority]
     : sortMode==='new' ? b.createdAt-a.createdAt : w[a.priority]-w[b.priority];
-  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || (vm==='list' ? sortKey(a,b) : (a.due||'9999').localeCompare(b.due||'9999') || w[a.priority]-w[b.priority]));
+  visible=[...visible].sort((a,b)=>pinRank(a)-pinRank(b) || (a.done&&b.done ? (b.doneAt||0)-(a.doneAt||0) : 0) || (vm==='list' ? sortKey(a,b) : (a.due||'9999').localeCompare(b.due||'9999') || w[a.priority]-w[b.priority]));
   list.innerHTML=visible.length?'':`<div class="empty">${vm==='today'?'Nothing due today.':vm==='upcoming'?'Nothing due in the next 7 days.':state.tasks.length?'Nothing matches.':'No tasks yet.<br>Add your first one above.'}</div>`;
   let lastDue=null;
   visible.forEach(t=>{
@@ -353,7 +353,7 @@ function render(){
     el.querySelector('.edit').addEventListener('click',e=>{ e.stopPropagation(); doEdit(); });
     titleSpan.addEventListener('dblclick',e=>{ e.stopPropagation(); doEdit(); });
     el.querySelector('input').addEventListener('click',e=>e.stopPropagation());
-    el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; save(); animateFlip=true; render(); });
+    el.querySelector('input').addEventListener('change',e=>{ t.done=e.target.checked; t.doneAt=t.done?Date.now():0; save(); animateFlip=true; render(); });
     el.querySelector('.del').addEventListener('click',e=>{ e.stopPropagation(); deleteTask(t.id); });
     el.querySelector('.pin').addEventListener('click',e=>{ e.stopPropagation(); t.pinned=!t.pinned; save(); render(); });
     el.querySelector('.urgent-btn').addEventListener('click',e=>{ e.stopPropagation(); t.urgent=!t.urgent; save(); render(); });
@@ -464,7 +464,7 @@ function render(){
   detail.querySelector('#addSubBtn').addEventListener('click',addSub);
   input.addEventListener('keydown',e=>{ if(e.key==='Enter') addSub(); });
   detail.querySelector('#dupBtn').addEventListener('click',()=>{
-    const copy=JSON.parse(JSON.stringify(t)); copy.id=uid(); copy.title=t.title+' (copy)'; copy.done=false;
+    const copy=JSON.parse(JSON.stringify(t)); copy.id=uid(); copy.title=t.title+' (copy)'; copy.done=false; copy.doneAt=0;
     copy.subtasks.forEach(s=>{ s.id=uid(); s.done=false; });
     state.tasks.splice(state.tasks.findIndex(x=>x.id===t.id)+1,0,copy); selectedId=copy.id; save(); render();
   });
