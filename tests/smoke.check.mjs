@@ -147,7 +147,7 @@ ok(html.includes('state.controlsCollapsed'), 'collapsed state is remembered');
 
 
 // 18. Completion settle: done sinks, open rises, animated (REQ-12 / DES-12)
-ok(html.includes('t.done?3:2'), 'completed unpinned tasks sort below open ones');
+ok(html.includes('t.pinned?2:3'), 'completed unpinned tasks sort below open ones');
 ok(html.includes('[...t.subtasks].sort((a,b)=>(a.done?1:0)-(b.done?1:0) ||'), 'completed subtasks sort below open ones');
 ok(html.includes('function flipSettle'), 'FLIP settle animation exists');
 ok(html.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'reduced-motion users get no animation');
@@ -241,6 +241,10 @@ ok(cssText.includes('.icon-btn.urgent-btn { color:#dc2626; font-weight:800; font
 ok(cssText.includes('.icon-btn.urgent-btn.on { opacity:1; background:#dc2626; color:#fff;'), 'a set urgent button flips to a filled-red active state');
 ok(cssText.includes('.task.urgent .title { color:#dc2626; font-weight:800; font-size:1.35em; }'), 'an urgent task title is bold red at 1.35x');
 ok(html.includes("t.urgent=!t.urgent; save(); render();"), 'toggling urgent saves and re-renders');
+
+// 32. Active-first ordering (REQ-23): every active task ranks
+// above every completed one; pins order within each side.
+ok(html.includes('const pinRank=t=>t.done?(t.pinned?2:3):(t.pinned?0:1);'), 'pinRank ranks active (pinned 0, unpinned 1) above done (pinned 2, unpinned 3)');
 
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nAll smoke checks passed');
 process.exit(fails ? 1 : 0);

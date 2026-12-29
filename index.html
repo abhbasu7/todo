@@ -316,7 +316,7 @@ function render(){
     inWindow(t) &&
     (!query || t.title.toLowerCase().includes(query) || t.notes.toLowerCase().includes(query) || t.subtasks.some(s=>s.title.toLowerCase().includes(query)))
   );
-  const pinRank=t=>t.pinned?(t.done?1:0):(t.done?3:2);
+  const pinRank=t=>t.done?(t.pinned?2:3):(t.pinned?0:1);
   const w={high:0,med:1,low:2};
   const sortKey=(a,b)=> sortMode==='due' ? (a.due||'9999').localeCompare(b.due||'9999')
     : sortMode==='prio' ? w[a.priority]-w[b.priority]
